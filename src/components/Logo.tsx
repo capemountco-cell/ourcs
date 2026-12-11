@@ -10,7 +10,7 @@ export function Logo({ className }: { className?: string | undefined }) {
     <span
       role="img"
       aria-label={BRAND_NAME}
-      className={cn("inline-block aspect-[800/789] bg-current", className)}
+      className={cn("block aspect-[800/789] bg-current", className)}
       style={{
         maskImage: "url(/brand/logo.png)",
         WebkitMaskImage: "url(/brand/logo.png)",

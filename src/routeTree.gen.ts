@@ -14,6 +14,7 @@ import { Route as LegalRouteImport } from './routes/legal'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as CreateIndexRouteImport } from './routes/create/index'
 import { Route as CreateNodeRouteImport } from './routes/create/$node'
+import { Route as OTokenRouteImport } from './routes/o/$token'
 import { Route as PTokenRouteImport } from './routes/p/$token'
 
 const IndexRoute = IndexRouteImport.update({
@@ -41,6 +42,11 @@ const CreateNodeRoute = CreateNodeRouteImport.update({
   path: '/create/$node',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OTokenRoute = OTokenRouteImport.update({
+  id: '/o/$token',
+  path: '/o/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PTokenRoute = PTokenRouteImport.update({
   id: '/p/$token',
   path: '/p/$token',
@@ -52,6 +58,7 @@ export interface FileRoutesByFullPath {
   '/legal': typeof LegalRoute
   '/privacy': typeof PrivacyRoute
   '/create/$node': typeof CreateNodeRoute
+  '/o/$token': typeof OTokenRoute
   '/p/$token': typeof PTokenRoute
   '/create/': typeof CreateIndexRoute
 }
@@ -60,6 +67,7 @@ export interface FileRoutesByTo {
   '/legal': typeof LegalRoute
   '/privacy': typeof PrivacyRoute
   '/create/$node': typeof CreateNodeRoute
+  '/o/$token': typeof OTokenRoute
   '/p/$token': typeof PTokenRoute
   '/create': typeof CreateIndexRoute
 }
@@ -69,21 +77,36 @@ export interface FileRoutesById {
   '/legal': typeof LegalRoute
   '/privacy': typeof PrivacyRoute
   '/create/$node': typeof CreateNodeRoute
+  '/o/$token': typeof OTokenRoute
   '/p/$token': typeof PTokenRoute
   '/create/': typeof CreateIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/legal' | '/privacy' | '/create/$node' | '/p/$token' | '/create/'
+    | '/'
+    | '/legal'
+    | '/privacy'
+    | '/create/$node'
+    | '/o/$token'
+    | '/p/$token'
+    | '/create/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/legal' | '/privacy' | '/create/$node' | '/p/$token' | '/create'
+  to:
+    | '/'
+    | '/legal'
+    | '/privacy'
+    | '/create/$node'
+    | '/o/$token'
+    | '/p/$token'
+    | '/create'
   id:
     | '__root__'
     | '/'
     | '/legal'
     | '/privacy'
     | '/create/$node'
+    | '/o/$token'
     | '/p/$token'
     | '/create/'
   fileRoutesById: FileRoutesById
@@ -93,6 +116,7 @@ export interface RootRouteChildren {
   LegalRoute: typeof LegalRoute
   PrivacyRoute: typeof PrivacyRoute
   CreateNodeRoute: typeof CreateNodeRoute
+  OTokenRoute: typeof OTokenRoute
   PTokenRoute: typeof PTokenRoute
   CreateIndexRoute: typeof CreateIndexRoute
 }
@@ -134,6 +158,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CreateNodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/o/$token': {
+      id: '/o/$token'
+      path: '/o/$token'
+      fullPath: '/o/$token'
+      preLoaderRoute: typeof OTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/p/$token': {
       id: '/p/$token'
       path: '/p/$token'
@@ -149,6 +180,7 @@ const rootRouteChildren: RootRouteChildren = {
   LegalRoute: LegalRoute,
   PrivacyRoute: PrivacyRoute,
   CreateNodeRoute: CreateNodeRoute,
+  OTokenRoute: OTokenRoute,
   PTokenRoute: PTokenRoute,
   CreateIndexRoute: CreateIndexRoute,
 }

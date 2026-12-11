@@ -10,6 +10,7 @@ import { castOf, displayName, posterTitle } from "../../src/lib/ai/brief";
 import { models } from "../../src/lib/ai/models";
 import type {
   AdjustRequest,
+  CheckoutRequest,
   AnswerRequest,
   CharacterView,
   DraftState,
@@ -25,6 +26,7 @@ import { isReachable, resolvePath } from "../../src/lib/funnel/graph";
 import type { Answers } from "../../src/lib/funnel/types";
 import { db, env, HttpError, MODE, UPLOADS } from "./db";
 import { afterCharacter, createJobs, createPosterJob, pump, realStatus, requeue } from "./jobs";
+import { checkout, orderView, preview, webhook } from "./orders";
 const PREFIX: Record<string, string> = { partner: "p_", child: "c_", grandchild: "g_" };
 
 // ----------------------------------------------------------------------------- http
@@ -45,6 +47,15 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   const url = new URL(req.url);
   const route = url.pathname.replace(/^.*\/xmas-api/, "") || "/";
+  // Stripe signs the raw body, so the webhook reads it before any JSON parsing.
+  if (req.method === "POST" && route === "/stripe/webhook") {
+    try {
+      return await webhook(req);
+    } catch (e) {
+      console.error("webhook", e);
+      return new Response("error", { status: 500 }); // Stripe retries
+    }
+  }
   try {
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
     const handler = ROUTES[`${req.method} ${route}`];
@@ -623,6 +634,23 @@ const ROUTES: Record<string, Handler> = {
       .update({ deleted_at: new Date().toISOString() })
       .in("storage_path", paths);
     return generationStatus(d);
+  },
+
+  /** Public preview data. The token in the link is the key (link-only, no email). */
+  "GET /preview": async (req) => {
+    await rateLimit(`preview:ip:${await sha256(`xmas:${clientIp(req)}`)}`, 240, 3600);
+    return preview(new URL(req.url).searchParams.get("token"));
+  },
+
+  /** Price the basket on the server and open a Stripe Checkout Session. */
+  "POST /checkout": async (req, body: CheckoutRequest) => {
+    await rateLimit(`checkout:ip:${await sha256(`xmas:${clientIp(req)}`)}`, 30, 3600);
+    return checkout(req, body);
+  },
+
+  "GET /order": async (req) => {
+    await rateLimit(`order:ip:${await sha256(`xmas:${clientIp(req)}`)}`, 240, 3600);
+    return orderView(new URL(req.url).searchParams.get("token"));
   },
 
   "POST /length": async (req, body: LengthRequest) => {

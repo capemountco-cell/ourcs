@@ -118,7 +118,7 @@ create table xmas_orders (
   draft_id uuid not null unique references xmas_drafts(id),
   order_token text not null unique default replace(gen_random_uuid()::text, '-', ''), -- /o/[token]
   share_token text not null unique default replace(gen_random_uuid()::text, '-', ''), -- public share link
-  email text not null,
+  email text,                                     -- from Stripe Checkout; admin/refunds only (migration xmas_order_email_optional)
   status xmas_order_status not null default 'pending_payment',
   length xmas_movie_length not null,
   addons text[] not null default '{}',            -- song | picture_book | letter | bedtime_story ("bundle" expanded)

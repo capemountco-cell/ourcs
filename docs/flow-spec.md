@@ -575,3 +575,26 @@ localStorage still resumes the funnel on the same device.
   made-up people (Matt, Jess, Mia, Sam) and what our real pipeline drew from them (characters and two
   posters). Wherever they appear they are labelled as examples, never as customers, and never paired
   with a quote or a rating.
+
+## 15. Stage 4 notes: preview, pricing, checkout (2026-12-11)
+
+- **Pricing** is one function, `quote()` in `src/lib/pricing.ts`, shared by the page and the server.
+  The server charges only what it computes: unknown add-ons are dropped, the bedtime story only on kid
+  movies, the three bundle parts fold into the bundle, extra kids come from the answers (not the
+  browser). The order row stores the line items and the total.
+- **Preview** `GET /preview?token=`: poster, cast, synopsis, 5 chapters with quotes from the answers,
+  approved reviews only (section hidden when there are none), deadline, existing order. The page polls
+  while the poster or a character is still drawing; Pay stays disabled until they're done.
+- **Checkout** `POST /checkout`: hosted Stripe Checkout in payment mode (Apple Pay, Google Pay, PayPal
+  and cards as enabled in the Stripe dashboard). A changed basket expires the previous session.
+  Return URLs come from an allowlist (domain, this project's Lovable hosts, localhost).
+- **Payment** is confirmed by the webhook (`/stripe/webhook`, signature checked, metadata `app=xmas`
+  because the Stripe account is shared) and, as a fallback, by `GET /order` asking Stripe directly when
+  the buyer returns before the webhook. Paid only if amount and currency match the order. Full refunds
+  (`charge.refunded`) mark the order refunded; partial refunds don't.
+- **Order page** `/o/[token]`: confirmation, a 4-step timeline, the paid items, and the keep-this-link box.
+- **Stripe mode**: `STRIPE_SECRET_KEY` is a live key. `XMAS_STRIPE_SECRET_KEY` /
+  `XMAS_STRIPE_WEBHOOK_SECRET` (optional secrets) switch the app to test mode; the webhook accepts a
+  signature from either secret.
+- Not done yet: the hero scene still and the sample movie (stage 6); the bundle/add-on deliverables
+  (stage 7); the script job that starts on payment (stage 5).

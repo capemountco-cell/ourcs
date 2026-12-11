@@ -64,3 +64,62 @@ export type AdjustRequest = { person: string; paths: string[] };
 export type LengthRequest = { length: "90s" | "120s" | "180s" };
 
 export type ApiError = { error: string; message: string };
+
+// ----------------------------------------------------------------------------- preview + orders
+
+export type OrderStatus =
+  | "pending_payment"
+  | "paid"
+  | "writing_script"
+  | "review_script"
+  | "animating"
+  | "delivered"
+  | "refunded"
+  | "failed";
+
+export type ReviewView = {
+  author: string;
+  relation: string;
+  rating: number;
+  title: string;
+  body: string;
+  verified: boolean;
+  date: string;
+  image: string | null;
+};
+
+/** Everything /p/[token] shows. The token in the link is the only key. */
+export type PreviewView = {
+  branch: "partner" | "child" | "grandchild";
+  /** Names for "Once upon a time, Matt and Jess". */
+  names: string[];
+  title: string;
+  tagline: string;
+  synopsis: string | null;
+  chapters: { title: string; quote: string }[];
+  poster: string | null;
+  characters: { name: string; kind: "human" | "dog" | "cat"; image: string | null }[];
+  length: "90s" | "120s" | "180s" | null;
+  /** Bedtime story is offered for kid movies only. */
+  kids: boolean;
+  extraKids: number;
+  /** ISO time; orders after it are still taken, but Christmas delivery is not promised. */
+  deadline: string;
+  reviews: ReviewView[];
+  /** Set once an order exists; paid orders link to their order page. */
+  order: { token: string; status: OrderStatus } | null;
+};
+
+export type CheckoutRequest = { token: string; length: string; addons: string[] };
+export type CheckoutResponse = { url: string };
+
+export type OrderView = {
+  status: OrderStatus;
+  title: string;
+  poster: string | null;
+  previewToken: string;
+  length: "90s" | "120s" | "180s";
+  items: { label: string; unitCents: number; qty: number }[];
+  totalCents: number;
+  paidAt: string | null;
+};

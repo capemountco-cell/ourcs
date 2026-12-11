@@ -2,6 +2,9 @@
 import type { ScreenInput } from "./funnel/apply";
 import type {
   ApiError,
+  CheckoutResponse,
+  OrderView,
+  PreviewView,
   DraftState,
   GenerationStatus,
   InitResponse,
@@ -71,6 +74,11 @@ export const api = {
   adjust: (person: string, paths: string[]) =>
     call<GenerationStatus>("POST", "/adjust", { person, paths }),
   length: (length: string) => call<DraftState>("POST", "/length", { length }),
+  preview: (token: string) =>
+    call<PreviewView>("GET", `/preview?token=${encodeURIComponent(token)}`),
+  checkout: (token: string, length: string, addons: string[]) =>
+    call<CheckoutResponse>("POST", "/checkout", { token, length, addons }),
+  order: (token: string) => call<OrderView>("GET", `/order?token=${encodeURIComponent(token)}`),
 };
 
 /** Shrink and re-encode a photo in the browser (also drops EXIF/GPS), then PUT it to storage. */
