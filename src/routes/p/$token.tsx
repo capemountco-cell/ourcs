@@ -18,7 +18,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Logo } from "@/components/Logo";
 import { SaveLink } from "@/components/SaveLink";
 import { SampleMovie } from "@/components/site/SampleMovie";
-import { api, ApiFailure } from "@/lib/api";
+import { adminApi, adminKey, api, ApiFailure } from "@/lib/api";
 import type { PreviewView, ReviewView } from "@/lib/api-types";
 import { BRAND_NAME } from "@/lib/brand";
 import {
@@ -355,6 +355,8 @@ const ADDON_COPY: Record<AddonId, { sub: (p: PreviewView) => string; icon: React
 };
 
 function OrderBlock({ p, token }: { p: PreviewView; token: string }) {
+  // Testing mode: only for the owner's browser (signed in to /admin), never for customers.
+  const freeTest = useFreeTest();
   const [length, setLength] = useState<Length>(p.length ?? "90s");
   const [addons, setAddons] = useState<AddonId[]>([]);
   const [busy, setBusy] = useState(false);
@@ -488,8 +490,18 @@ function OrderBlock({ p, token }: { p: PreviewView; token: string }) {
         ) : (
           <Lock className="size-5" aria-hidden />
         )}
-        {ready ? `Pay ${formatPrice(total.totalCents)}` : "Your poster is almost ready…"}
+        {!ready
+          ? "Your poster is almost ready…"
+          : freeTest
+            ? "Make my movie (free test)"
+            : `Pay ${formatPrice(total.totalCents)}`}
       </button>
+      {freeTest ? (
+        <p className="mt-3 rounded-xl bg-gold/20 px-3 py-2 text-center text-sm text-ink">
+          Testing mode: {freeTest} free {freeTest === 1 ? "order" : "orders"} left. No payment is
+          taken. Customers always pay.
+        </p>
+      ) : null}
       {err ? (
         <p role="alert" className="mt-3 text-center text-sm text-destructive">
           {err}
@@ -504,4 +516,17 @@ function OrderBlock({ p, token }: { p: PreviewView; token: string }) {
       </p>
     </section>
   );
+}
+
+/** Free test orders left, when this browser is signed in to /admin; else 0. */
+function useFreeTest() {
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    if (!adminKey.get()) return;
+    adminApi
+      .settings()
+      .then((s) => setLeft(s.freeOrdersLeft))
+      .catch(() => setLeft(0));
+  }, []);
+  return left;
 }

@@ -166,6 +166,37 @@ export async function checkout(req: Request, body: CheckoutRequest): Promise<Che
   if (existing && existing.status !== "pending_payment")
     throw new HttpError(409, "already_ordered", "This movie has already been ordered.");
 
+  // Testing mode: the owner (signed in to /admin in this browser) gets a free order while
+  // free_orders_left is above 0. Everyone else always pays.
+  if (isOwner(req) && (await takeFreeOrder())) {
+    const free = {
+      draft_id: d.id,
+      status: "paid",
+      comped: true,
+      length: q.length,
+      addons: q.deliverables,
+      extra_kids: q.extraKids,
+      line_items: q.items,
+      amount_cents: 0,
+      currency: CURRENCY,
+      paid_at: new Date().toISOString(),
+    };
+    const { data: o, error: fe } = existing
+      ? await db
+          .from("xmas_orders")
+          .update(free)
+          .eq("id", existing.id)
+          .eq("status", "pending_payment")
+          .select("id, order_token")
+          .single()
+      : await db.from("xmas_orders").insert(free).select("id, order_token").single();
+    if (fe || !o) throw fe ?? new Error("order not saved");
+    await db.from("xmas_drafts").update({ status: "ordered", length: q.length }).eq("id", d.id);
+    console.log("free test order", o.id);
+    await startOrder(o.id).catch((e) => console.error("startOrder", e));
+    return { url: `${siteOrigin(req)}/o/${o.order_token}` };
+  }
+
   const fields = {
     draft_id: d.id,
     status: "pending_payment",
@@ -574,4 +605,41 @@ export async function publicReviews(): Promise<ReviewView[]> {
     date: r.published_at,
     image: null,
   }));
+}
+
+/** The request comes from a browser signed in to /admin (testing mode only). */
+function isOwner(req: Request) {
+  const v = req.headers.get("x-admin-key");
+  const secret = env("XMAS_ADMIN_KEY");
+  return !!v && !!secret && v === secret;
+}
+
+async function takeFreeOrder(): Promise<boolean> {
+  const { data, error } = await db.rpc("xmas_take_free_order");
+  if (error) {
+    console.error("take free order", error.message);
+    return false;
+  }
+  return data === true;
+}
+
+/** Free test orders left (0 = testing mode off). */
+export async function freeOrdersLeft(): Promise<number> {
+  const { data } = await db
+    .from("xmas_settings")
+    .select("value")
+    .eq("key", "free_orders_left")
+    .maybeSingle();
+  return Math.max(0, Number(data?.value ?? 0) || 0);
+}
+
+export async function setFreeOrders(n: unknown) {
+  const v = Number(n);
+  if (!Number.isInteger(v) || v < 0 || v > 50)
+    throw new HttpError(400, "bad_request", "freeOrders must be 0 to 50");
+  const { error } = await db
+    .from("xmas_settings")
+    .upsert({ key: "free_orders_left", value: v, updated_at: new Date().toISOString() });
+  if (error) throw error;
+  return { freeOrdersLeft: v };
 }

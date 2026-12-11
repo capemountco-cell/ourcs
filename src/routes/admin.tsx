@@ -109,6 +109,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           <p className="text-red-700">{orders.error.message}</p>
         ) : (
           <>
+            <TestingMode />
             <Totals rows={orders.data} />
             <div className="mt-4 overflow-x-auto rounded-2xl bg-paper ring-1 ring-line">
               <table className="w-full text-left text-sm">
@@ -402,5 +403,54 @@ function Reviews() {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Testing mode: the next N checkouts from this signed-in browser skip Stripe. */
+function TestingMode() {
+  const settings = useQuery({ queryKey: ["admin", "settings"], queryFn: adminApi.settings });
+  const [busy, setBusy] = useState(false);
+  const set = async (n: number) => {
+    setBusy(true);
+    try {
+      await adminApi.setFreeOrders(n);
+      await settings.refetch();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const left = settings.data?.freeOrdersLeft ?? 0;
+  return (
+    <section
+      className={`mb-4 flex flex-wrap items-center gap-3 rounded-2xl p-4 ring-1 ${left ? "bg-gold/20 ring-gold" : "bg-paper ring-line"}`}
+    >
+      <div className="min-w-0 flex-1">
+        <div className="font-semibold">
+          Testing mode: {left ? `on, ${left} free ${left === 1 ? "order" : "orders"} left` : "off"}
+        </div>
+        <p className="text-sm text-ink-soft">
+          While on, checkout skips payment, but only in a browser signed in here. Customers always
+          pay. It turns itself off when the free orders run out.
+        </p>
+      </div>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void set(3)}
+        className="min-h-11 rounded-xl bg-evergreen px-4 font-semibold text-cream disabled:opacity-60"
+      >
+        {left ? "Reset to 3 free" : "Turn on (3 free)"}
+      </button>
+      {left ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void set(0)}
+          className="min-h-11 rounded-xl px-4 font-semibold ring-1 ring-line disabled:opacity-60"
+        >
+          Turn off
+        </button>
+      ) : null}
+    </section>
   );
 }
