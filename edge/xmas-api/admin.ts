@@ -5,9 +5,10 @@
 import { quote, isLength } from "../../src/lib/pricing";
 import { branchOf, kidsCount } from "../../src/lib/funnel/answers";
 import type { Answers } from "../../src/lib/funnel/types";
-import { db, HttpError, MEDIA } from "./db";
+import { db, env, HttpError, MEDIA } from "./db";
 import { orderJobs, pumpOrder, resetJob, signed, startOrder } from "./pipeline";
-import { motionPrompt, type ScriptShot } from "../../src/lib/ai/production";
+import { models, replicateEstimate } from "../../src/lib/ai/models";
+import { motionPrompt, storySecondsFor, type ScriptShot } from "../../src/lib/ai/production";
 import { createPrediction, getModel, getPrediction, outputUrl } from "./replicate";
 
 export async function adminOrders() {
@@ -51,6 +52,14 @@ export async function adminOrders() {
         .toFixed(2),
     ),
     failedJobs: (failed ?? []).filter((f) => f.order_id === o.id).length,
+    // Credit still to buy: orders paid but not animated yet.
+    replicateNeededUsd: ["paid", "writing_script", "review_script", "animating"].includes(o.status)
+      ? replicateEstimate({
+          storySeconds: isLength(o.length) ? storySecondsFor(o.length) : 90,
+          addons: o.addons ?? [],
+          ...models(env),
+        })
+      : 0,
     waitingOn: [
       ...new Set(
         (waiting ?? [])

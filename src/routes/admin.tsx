@@ -152,10 +152,14 @@ function Totals({ rows }: { rows: AdminOrderRow[] }) {
     </div>
   );
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
       {stat("Paid orders", paid.length)}
       {stat("Revenue", formatPrice(revenue))}
       {stat("API cost (all)", `$${cost.toFixed(2)}`)}
+      {stat(
+        "Replicate credit needed",
+        `$${rows.reduce((t, r) => t + (r.replicateNeededUsd ?? 0), 0).toFixed(2)}`,
+      )}
       {stat(
         "Needs attention",
         rows.filter((r) => r.failedJobs || r.late || r.waitingOn.length || r.status === "failed")
@@ -202,7 +206,14 @@ function OrderRow({ o, open, toggle }: { o: AdminOrderRow; open: boolean; toggle
           </div>
         </td>
         <td className="p-3 text-right tabular-nums">{formatPrice(o.amount_cents)}</td>
-        <td className="p-3 text-right tabular-nums">${o.costUsd.toFixed(2)}</td>
+        <td className="p-3 text-right tabular-nums">
+          ${o.costUsd.toFixed(2)}
+          {o.replicateNeededUsd ? (
+            <div className="text-xs text-amber-900">
+              needs ~${o.replicateNeededUsd.toFixed(2)} Replicate
+            </div>
+          ) : null}
+        </td>
         <td className="p-3 text-right whitespace-nowrap">
           <a
             href={`/o/${o.order_token}`}

@@ -196,6 +196,8 @@ export type AdminOrderRow = {
   failedJobs: number;
   /** Providers this order is waiting on (out of credit or rate limited). */
   waitingOn: string[];
+  /** Estimated Replicate credit this paid order still needs (0 once animated). */
+  replicateNeededUsd: number;
   late: boolean;
   stripeUrl: string | null;
 };
