@@ -619,7 +619,7 @@ localStorage still resumes the funnel on the same device.
 - **Render.** `worker/render.ts` claims the `assemble` job once everything else has succeeded and gets a
   manifest of signed URLs: title card on the hero still → shots (held for long narration, chapter titles
   and fades) → letter card → end credits (starring, from, brand); narration at its offsets, score ducked
-  under it, song under the credits; 1080p H.264 sized under the 50 MB upload limit, plus a 720p copy.
+  under it, song under the credits; 1080p H.264 at full quality (about 8 Mbit/s; the storage limit is 1 GB per file), plus a 720p copy.
   It also makes the stocking card PDF (poster + QR to `/s/[share_token]`), the picture book PDF (12
   pages of stills and narration) and the bedtime MP3, uploads to signed upload URLs and reports done;
   the order becomes `delivered`. Runs on GitHub Actions (`.github/workflows/render.yml`, every 15 min,

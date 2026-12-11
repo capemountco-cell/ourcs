@@ -337,3 +337,9 @@ select cron.schedule('xmas_tick', '* * * * *', $$
       'x-internal-key', (select decrypted_secret from vault.decrypted_secrets where name = 'xmas_internal_key')),
     body := '{}'::jsonb, timeout_milliseconds := 30000);
 $$);
+
+-- migration xmas_media_size_limit (2026-12-11)
+-- The project-wide storage upload limit was raised from 50 MB to 1 GB
+-- (Management API, storage config fileSizeLimit = 1073741824). Only the
+-- xmas-media bucket gets an explicit cap; other apps' buckets are untouched.
+update storage.buckets set file_size_limit = 1073741824 where id = 'xmas-media';

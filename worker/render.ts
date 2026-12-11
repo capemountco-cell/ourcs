@@ -22,8 +22,8 @@ const FONTS = join(import.meta.dir, "fonts");
 const FONT = join(FONTS, "Fraunces_600SemiBold.ttf");
 const FONT_REGULAR = join(FONTS, "Fraunces_400Regular.ttf");
 const FONT_ITALIC = join(FONTS, "Fraunces_400Regular_Italic.ttf");
-/** The storage project's upload limit (fillsign: 50 MB). */
-const UPLOAD_LIMIT = Number(process.env["XMAS_UPLOAD_LIMIT"] ?? 50 * 1024 * 1024);
+/** The storage upload limit (fillsign: 1 GB per file since 2026-12-11). */
+const UPLOAD_LIMIT = Number(process.env["XMAS_UPLOAD_LIMIT"] ?? 1024 * 1024 * 1024);
 const W = 1920;
 const H = 1080;
 const FPS = 30;
