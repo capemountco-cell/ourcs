@@ -2,7 +2,15 @@
 // question the user answered, with the label they picked) and one description per
 // character. Pure functions, shared by the edge function and tests.
 
-import { branchOf, choiceValue, getAt, peopleOf, petsOf, pronounsOf } from "../funnel/answers";
+import {
+  branchOf,
+  choiceValue,
+  getAt,
+  grandkidsCount,
+  peopleOf,
+  petsOf,
+  pronounsOf,
+} from "../funnel/answers";
 import { fieldsOf, getNode, makeCtx, optionsOf, resolvePath, resolveText } from "../funnel/graph";
 import type { Answers, Choice, FunnelNode } from "../funnel/types";
 
@@ -34,6 +42,22 @@ export function displayName(answers: Answers, person: string): string {
   return n(person) ?? FALLBACK_NAMES[person] ?? person;
 }
 
+/** "A", "A & B", "A, B & C". */
+export function joinNames(names: string[]): string {
+  return names.length < 2
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
+}
+
+/** The movie's child stars: the main child plus, for grandparents, the other grandchildren. */
+export function starsOf(answers: Answers): string[] {
+  const n = branchOf(answers) === "grandchild" ? grandkidsCount(answers) : 1;
+  return [
+    displayName(answers, "child"),
+    ...Array.from({ length: n - 1 }, (_, i) => displayName(answers, `kid_${i}`)),
+  ];
+}
+
 /** "{A} & {B}" for couples and grandparents, "{Child}'s Christmas" for kids. */
 export function posterTitle(answers: Answers): string {
   const b = branchOf(answers);
@@ -41,7 +65,10 @@ export function posterTitle(answers: Answers): string {
   if (b === "partner") return `${name("partner")} & ${name("me")}`;
   if (b === "grandchild") {
     const from = choiceValue(answers, "from");
-    return `${name("child")} & ${from === "grandpa" ? name("grandpa") : name("grandma")}`;
+    const gp = from === "grandpa" ? name("grandpa") : name("grandma");
+    const kids = starsOf(answers);
+    if (kids.length > 3) return `${gp} & the Grandkids`;
+    return joinNames([...kids, gp]);
   }
   return `${name("child")}'s Christmas`;
 }
@@ -128,14 +155,19 @@ function identity(answers: Answers, person: string): string {
   if (person === "child") {
     const g = choiceValue(answers, "child.gender");
     const kid = g === "boy" ? "boy" : g === "girl" ? "girl" : "child";
-    return childAge.replace(/\bchild\b/, kid);
+    const line = childAge.replace(/\bchild\b/, kid);
+    return branch === "grandchild" && grandkidsCount(answers) > 1
+      ? `${line}, the oldest grandchild`
+      : line;
   }
   if (person === "me") {
     const who = look === "man" ? "a man" : look === "woman" ? "a woman" : "an adult";
     return branch === "child" ? `${who}, the child's parent` : `${who}, an adult`;
   }
-  if (person.startsWith("kid_"))
-    return look === "boy" ? "a boy" : look === "girl" ? "a girl" : "a child";
+  if (person.startsWith("kid_")) {
+    const kid = look === "boy" ? "a boy" : look === "girl" ? "a girl" : "a child";
+    return branch === "grandchild" && grandkidsCount(answers) > 1 ? `${kid}, a grandchild` : kid;
+  }
   return "a person";
 }
 
