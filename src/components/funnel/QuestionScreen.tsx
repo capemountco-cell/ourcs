@@ -1,13 +1,14 @@
 import { Check, ImagePlus, Loader2, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { uploadPhoto } from "@/lib/api";
+import { api, uploadPhoto } from "@/lib/api";
 import { getAt } from "@/lib/funnel/answers";
 import type { ScreenInput } from "@/lib/funnel/apply";
 import { fieldsOf, makeCtx, optionArt, optionsOf, resolveText, slotsOf } from "@/lib/funnel/graph";
 import type { Answers, Choice, Ctx, FunnelNode, Option } from "@/lib/funnel/types";
 
 import { OptionArt, OptionIcon, Swatch } from "./art";
+import { CheckBadge, CheckWarning, PhotoTips, type SlotCheck } from "./PhotoCheck";
 import { Heading, PrimaryButton, TextLink } from "./FunnelShell";
 
 type Props = {
@@ -410,6 +411,9 @@ function PhotoSlots({
   const [uploading, setUploading] = useState<Record<string, boolean>>({});
   const [consent, setConsent] = useState(getAt(ctx.answers, "photo_consent") != null);
   const [err, setErr] = useState<string | null>(null);
+  // Photo check: advice only, never blocks Continue.
+  const [checks, setChecks] = useState<Record<string, SlotCheck>>({});
+  const [accepted, setAccepted] = useState<Record<string, boolean>>({});
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
 
   useEffect(() => () => Object.values(previews).forEach((u) => URL.revokeObjectURL(u)), [previews]);
@@ -422,6 +426,22 @@ function PhotoSlots({
     try {
       const path = await uploadPhoto(file, person, "source");
       setPaths((p) => ({ ...p, [person]: path }));
+      setAccepted((a) => ({ ...a, [person]: false }));
+      setChecks((c) => ({ ...c, [person]: { state: "checking" } }));
+      void api
+        .photoCheck(path)
+        .catch(() => ({ checked: false, issue: null }))
+        .then((r) =>
+          setChecks((c) => {
+            // A newer photo for this person may have replaced the one checked.
+            if (c[person]?.state !== "checking") return c;
+            if (!r.checked) {
+              const { [person]: _, ...rest } = c;
+              return rest;
+            }
+            return { ...c, [person]: { state: "done", issue: r.issue } };
+          }),
+        );
     } catch (e) {
       setPreviews((p) => {
         const { [person]: _, ...rest } = p;
@@ -436,9 +456,16 @@ function PhotoSlots({
   const any = Object.values(paths).some(Boolean);
   const pending = Object.values(uploading).some(Boolean);
   const cols = slots.length >= 3 ? "grid-cols-3" : "grid-cols-2";
+  const warnings = slots.flatMap((s) => {
+    const c = checks[s.person];
+    return paths[s.person] && c?.state === "done" && c.issue && !accepted[s.person]
+      ? [{ person: s.person, label: resolveText(s.label, ctx), issue: c.issue }]
+      : [];
+  });
 
   return (
     <div className="space-y-5">
+      <PhotoTips />
       <div className={`grid ${cols} gap-3`}>
         {slots.map((s) => {
           const preview = previews[s.person] ?? (paths[s.person] ? photos[s.person] : undefined);
@@ -455,10 +482,13 @@ function PhotoSlots({
                 ) : (
                   <ImagePlus className="size-8 text-evergreen" aria-hidden />
                 )}
-                {uploading[s.person] ? (
-                  <span className="absolute inset-0 grid place-items-center bg-cream/60">
-                    <Loader2 className="size-6 animate-spin text-evergreen" />
+                {uploading[s.person] || checks[s.person]?.state === "checking" ? (
+                  <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-cream/70 text-xs font-semibold text-evergreen">
+                    <Loader2 className="size-6 animate-spin" />
+                    {uploading[s.person] ? null : "Checking…"}
                   </span>
+                ) : preview ? (
+                  <CheckBadge check={checks[s.person]} accepted={!!accepted[s.person]} />
                 ) : null}
               </button>
               <input
@@ -482,6 +512,16 @@ function PhotoSlots({
           );
         })}
       </div>
+
+      {warnings.map((w) => (
+        <CheckWarning
+          key={w.person}
+          issue={w.issue}
+          label={w.label}
+          onReplace={() => inputs.current[w.person]?.click()}
+          onAccept={() => setAccepted((a) => ({ ...a, [w.person]: true }))}
+        />
+      ))}
 
       {any ? (
         <label className="flex items-start gap-3 rounded-2xl bg-cream-deep px-4 py-3 text-base">
@@ -507,6 +547,12 @@ function PhotoSlots({
       >
         Continue with these photos
       </PrimaryButton>
+      {warnings.length ? (
+        <p className="-mt-3 text-center text-sm text-[#7a3a0e]">
+          {warnings.length === 1 ? "1 photo" : `${warnings.length} photos`} could look better. You
+          can still continue.
+        </p>
+      ) : null}
       <button
         type="button"
         disabled={busy || pending}

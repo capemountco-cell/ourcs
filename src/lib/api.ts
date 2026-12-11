@@ -15,6 +15,7 @@ import type {
   DraftState,
   GenerationStatus,
   InitResponse,
+  PhotoCheckResponse,
   UploadUrlResponse,
 } from "./api-types";
 import { API_URL, SUPABASE_PUBLISHABLE_KEY } from "./config";
@@ -77,6 +78,7 @@ export const api = {
     call<DraftState>("POST", "/answer", { node, input }),
   uploadUrl: (person: string, contentType: string, purpose: "source" | "adjust") =>
     call<UploadUrlResponse>("POST", "/upload-url", { person, contentType, purpose }),
+  photoCheck: (path: string) => call<PhotoCheckResponse>("POST", "/photo-check", { path }),
   startGeneration: (turnstileToken?: string) =>
     call<GenerationStatus>("POST", "/generate/start", turnstileToken ? { turnstileToken } : {}),
   retry: (step: "story" | "characters" | "poster", person?: string) =>

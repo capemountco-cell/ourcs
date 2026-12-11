@@ -1,5 +1,6 @@
 // Request/response shapes of the xmas-api edge function, shared with the browser.
 
+import type { PhotoIssue } from "./ai/photo-check";
 import type { ScreenInput } from "./funnel/apply";
 import type { Answers } from "./funnel/types";
 
@@ -23,6 +24,10 @@ export type UploadUrlRequest = {
   purpose: "source" | "adjust";
 };
 export type UploadUrlResponse = { path: string; signedUrl: string };
+
+export type PhotoCheckRequest = { path: string };
+/** checked=false: the check itself failed, so say nothing. */
+export type PhotoCheckResponse = { checked: boolean; issue: PhotoIssue | null };
 
 export type GenItemStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
 
