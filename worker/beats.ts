@@ -1,7 +1,7 @@
 // Beat grid of the score, so the edit can cut on the beat. Pure: takes mono samples and
 // returns the tempo and the time of the first beat, or null when the pulse is too weak to
 // trust (a rubato passage, a near-silent track). Onset strength (rise in log energy per
-// ~23 ms frame) is autocorrelated over 70..180 BPM; the phase is the offset whose beats
+// ~23 ms frame) is autocorrelated over 55..180 BPM; the phase is the offset whose beats
 // line up with the most onset energy.
 
 export type BeatGrid = { period: number; offset: number; bpm: number; confidence: number };
@@ -40,7 +40,7 @@ export function beatGrid(samples: Float32Array, rate: number): BeatGrid | null {
   if (zero <= 0) return null;
   let best = { lag: 0, score: -Infinity, raw: 0 };
   const minLag = Math.floor((60 / 180) * fps);
-  const maxLag = Math.ceil((60 / 70) * fps);
+  const maxLag = Math.ceil((60 / 55) * fps);
   for (let lag = minLag; lag <= maxLag; lag++) {
     const raw = ac(lag);
     // Mild preference for tempos near 120 BPM (what the score is asked for).
@@ -67,8 +67,12 @@ export function beatGrid(samples: Float32Array, rate: number): BeatGrid | null {
   }
   const lag = fit.lag;
   const phase = { at: fit.at };
-  const period = lag / fps;
-  return { period, offset: phase.at / fps, bpm: 60 / period, confidence };
+  let period = lag / fps;
+  // A slow pulse (a half-time ballad) is cut on its eighth notes, so no cut moves by more
+  // than a quarter second.
+  if (60 / period < 80) period /= 2;
+  const offset = (phase.at / fps) % period;
+  return { period, offset, bpm: 60 / period, confidence };
 }
 
 /**

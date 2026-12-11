@@ -48,3 +48,13 @@ describe("snap", () => {
     expect(snap(null, 7.3, 5, 7.3)).toBe(7.3);
   });
 });
+
+describe("slow pulse", () => {
+  it("cuts a 60 BPM ballad on its eighth notes", () => {
+    const g = beatGrid(clicks(60, 0.3, 60), 22050)!;
+    expect(g.bpm).toBeGreaterThan(117);
+    expect(g.bpm).toBeLessThan(123);
+    const err = Math.abs(((g.offset - 0.3 + g.period / 2) % g.period) - g.period / 2);
+    expect(err).toBeLessThan(0.05);
+  });
+});
