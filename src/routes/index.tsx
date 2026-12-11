@@ -350,7 +350,7 @@ function BeforeAfter() {
             <img
               src={`/examples/${p.art}.webp`}
               alt={`${p.name} as an animated character`}
-              className="aspect-[3/4] w-full object-contain"
+              className="aspect-[2/3] w-full object-contain"
               loading="lazy"
             />
             <img
