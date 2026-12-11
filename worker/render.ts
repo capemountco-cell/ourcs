@@ -318,7 +318,9 @@ async function titleSegment(m: Manifest, local: Local, seg: Segment, dir: string
   } else if (local.poster) {
     const graph =
       `[0:v]split[a][b];[a]${COVER},boxblur=30:2,eq=brightness=-0.18[bg];` +
-      `[b]scale=-2:${H - 80}[fg];[bg][fg]overlay=(W-w)/2:40,${tail}[v]`;
+      // The poster carries its own title: show it as it is.
+      `[b]scale=-2:${H - 80}[fg];[bg][fg]overlay=(W-w)/2:40,` +
+      `${[...fades(d, true, true), "format=yuv420p"].join(",")}[v]`;
     await ffmpeg(
       [
         "-loop",
@@ -563,12 +565,12 @@ function audioGraph(p: Plan, local: Local) {
     const i = add(local.song);
     const d = p.total - p.creditsAt;
     filters.push(
-      `[${i}:a]${norm},atrim=0:${d},afade=t=in:d=1.5,afade=t=out:st=${Math.max(0, d - 3)}:d=3,volume=0.9,adelay=${Math.round(p.creditsAt * 1000)}:all=1[song]`,
+      `[${i}:a]${norm},atrim=0:${d},afade=t=in:d=1.5,afade=t=out:st=${Math.max(0, d - 3)}:d=3,volume=0.6,adelay=${Math.round(p.creditsAt * 1000)}:all=1[song]`,
     );
     mix.push("[song]");
   }
   filters.push(
-    `${mix.join("")}amix=inputs=${mix.length}:normalize=0:duration=first,alimiter=limit=0.94[aout]`,
+    `${mix.join("")}amix=inputs=${mix.length}:normalize=0:duration=first,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[aout]`,
   );
   return { inputs, graph: filters.join(";") };
 }
