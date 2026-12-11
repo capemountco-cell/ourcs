@@ -19,7 +19,12 @@ const STYLE =
   "highlights and touches of red. Simple composition centred on one clear idea, readable as a " +
   "small square thumbnail. No text, letters, logos or watermarks.";
 
-type Art = { out: string; prompt: string; size: "1024x1024" | "1536x1024"; px: [number, number] };
+type Art = {
+  out: string;
+  prompt: string;
+  size: "1024x1024" | "1536x1024" | "1024x1536";
+  px: [number, number];
+};
 
 const card = (group: string, id: string, scene: string): Art => ({
   out: `public/options/${group}/${id}.webp`,
@@ -32,6 +37,16 @@ const group = (g: string, scenes: Record<string, string>) =>
   Object.fromEntries(
     Object.entries(scenes).map(([id, scene]) => [`${g}/${id}`, card(g, id, scene)]),
   );
+
+/** Example photos for the photo step's tips (realistic, not the illustration style). */
+const photoTip = (id: string, scene: string): Record<string, Art> => ({
+  [`tips/${id}`]: {
+    out: `public/examples/tips/${id}.webp`,
+    prompt: `${scene} Photorealistic, ordinary phone camera look, no text, no watermark.`,
+    size: "1024x1536",
+    px: [480, 640], // cropped to 3:4
+  },
+});
 
 export const ART: Record<string, Art> = {
   // Step 1: who is this movie for?
@@ -181,6 +196,33 @@ export const ART: Record<string, Art> = {
     grandpa:
       "A kind grandfather in a knitted sweater and glasses, smiling warmly and holding a wrapped present.",
   }),
+  // Photo step: "What makes a great photo" examples. Fictional people, phone-photo realism.
+  ...photoTip(
+    "good",
+    "A natural smartphone portrait photo of one friendly woman in her thirties, head and " +
+      "shoulders, facing the camera with a relaxed smile, soft daylight from a window, plain " +
+      "softly blurred living-room background, sharp focus on the face.",
+  ),
+  ...photoTip(
+    "group",
+    "A casual smartphone photo of four friends squeezed together at a dinner table, all smiling, " +
+      "faces small and partly overlapping, warm indoor light.",
+  ),
+  ...photoTip(
+    "far",
+    "A smartphone holiday photo of a wide beach with one person standing far away near the water, " +
+      "the person tiny in the frame, face not visible in detail, lots of sky and sand.",
+  ),
+  ...photoTip(
+    "sunglasses",
+    "A smartphone photo of a man in dark sunglasses and a wide-brimmed hat on a sunny street, " +
+      "the hat brim shading his face, eyes completely hidden.",
+  ),
+  ...photoTip(
+    "dark",
+    "A blurry, underexposed smartphone photo of a person at a dim evening party, motion blur, " +
+      "heavy grain, face barely visible in the dark, warm string lights out of focus.",
+  ),
   // Characters screen: shown while we draw
   waiting: {
     out: "public/art/waiting.webp",

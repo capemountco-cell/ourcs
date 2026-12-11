@@ -5,7 +5,7 @@ import { issueCopy, type PhotoIssue } from "@/lib/ai/photo-check";
 /** Per-slot result of the photo check. */
 export type SlotCheck = { state: "checking" } | { state: "done"; issue: PhotoIssue | null };
 
-/** "What makes a great photo", with drawn examples so no real faces are needed. */
+/** "What makes a great photo", with example photos of fictional people (generated art). */
 export function PhotoTips() {
   return (
     <section
@@ -15,13 +15,17 @@ export function PhotoTips() {
       <h2 id="photo-tips" className="font-semibold">
         What makes a great photo
       </h2>
-      <div className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-4">
-        <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-evergreen/15">
-          <svg viewBox="0 0 90 120" className="size-full" aria-hidden>
-            <circle cx="45" cy="48" r="20" className="fill-evergreen/85" />
-            <path d="M12 120c2-26 16-38 33-38s31 12 33 38z" className="fill-evergreen/85" />
-          </svg>
-          <span className="absolute bottom-1.5 left-1.5 grid size-6 place-items-center rounded-full bg-evergreen">
+      <div className="grid grid-cols-[104px_minmax(0,1fr)] items-center gap-4">
+        <div className="relative aspect-[3/4] overflow-hidden rounded-xl ring-3 ring-evergreen">
+          <img
+            src="/examples/tips/good.webp"
+            alt="A good photo: one woman, close up, smiling at the camera in daylight"
+            width={480}
+            height={640}
+            loading="lazy"
+            className="size-full object-cover"
+          />
+          <span className="absolute bottom-1.5 left-1.5 grid size-6 place-items-center rounded-full bg-evergreen ring-2 ring-white">
             <Check className="size-4 text-white" strokeWidth={3} aria-hidden />
           </span>
         </div>
@@ -46,11 +50,16 @@ export function PhotoTips() {
       <div className="grid grid-cols-4 gap-2">
         {BAD.map((b) => (
           <figure key={b.label} className="space-y-1.5">
-            <div
-              className={`relative aspect-[3/4] overflow-hidden rounded-lg ${b.dark ? "bg-[#5c5548]" : "bg-cream-deep"}`}
-            >
-              {b.svg}
-              <span className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-[#9a4a12]">
+            <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-cream-deep">
+              <img
+                src={`/examples/tips/${b.file}.webp`}
+                alt={b.alt}
+                width={480}
+                height={640}
+                loading="lazy"
+                className="size-full object-cover"
+              />
+              <span className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-[#9a4a12] ring-[1.5px] ring-white">
                 <X className="size-3 text-white" strokeWidth={3.5} aria-hidden />
               </span>
             </div>
@@ -64,50 +73,11 @@ export function PhotoTips() {
   );
 }
 
-const fig = "fill-[#8a7f6c]";
 const BAD = [
-  {
-    label: "Group photo",
-    svg: (
-      <svg viewBox="0 0 60 80" className="size-full" aria-hidden>
-        <circle cx="18" cy="34" r="8" className={fig} />
-        <path d="M4 80c1-15 6-22 14-22s13 7 14 22z" className={fig} />
-        <circle cx="42" cy="32" r="8" className={fig} />
-        <path d="M28 80c1-15 6-22 14-22s13 7 14 22z" className={fig} />
-      </svg>
-    ),
-  },
-  {
-    label: "Too far away",
-    svg: (
-      <svg viewBox="0 0 60 80" className="size-full" aria-hidden>
-        <path d="M0 62h60v18H0z" className="fill-[#d9ccb4]" />
-        <circle cx="30" cy="48" r="4" className={fig} />
-        <path d="M24 64c0-7 3-11 6-11s6 4 6 11z" className={fig} />
-      </svg>
-    ),
-  },
-  {
-    label: "Sunglasses or hat",
-    svg: (
-      <svg viewBox="0 0 60 80" className="size-full" aria-hidden>
-        <circle cx="30" cy="34" r="13" className={fig} />
-        <rect x="17" y="29" width="11" height="7" rx="3" className="fill-ink" />
-        <rect x="32" y="29" width="11" height="7" rx="3" className="fill-ink" />
-        <path d="M8 80c1-17 10-25 22-25s21 8 22 25z" className={fig} />
-      </svg>
-    ),
-  },
-  {
-    label: "Dark or blurry",
-    dark: true,
-    svg: (
-      <svg viewBox="0 0 60 80" className="size-full blur-[1.5px]" aria-hidden>
-        <circle cx="30" cy="34" r="13" className="fill-[#3e392f]" />
-        <path d="M8 80c1-17 10-25 22-25s21 8 22 25z" className="fill-[#3e392f]" />
-      </svg>
-    ),
-  },
+  { label: "Group photo", file: "group", alt: "Four friends squeezed together at a table" },
+  { label: "Too far away", file: "far", alt: "A person tiny in the distance on a beach" },
+  { label: "Sunglasses or hat", file: "sunglasses", alt: "A man in sunglasses and a wide hat" },
+  { label: "Dark or blurry", file: "dark", alt: "A dark, blurry party photo" },
 ];
 
 /** Badge over a slot's preview. */
