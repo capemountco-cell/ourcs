@@ -38,7 +38,7 @@ describe("funnel graph", () => {
     }
   });
 
-  it("partner path matches every observed step and percentage", () => {
+  it("partner path: observed steps, with N one less (no email step)", () => {
     const { answers, seen } = walk([
       ["who_for", sel("boyfriend_husband")],
       ["p_occasion", sel("christmas")],
@@ -68,39 +68,38 @@ describe("funnel graph", () => {
       ["p_my_name", { kind: "text", text: "Jess" }],
     ]);
     expect(seen).toEqual([
-      ["who_for", "1/20 5%"],
-      ["p_occasion", "2/18 11%"],
-      ["p_together", "3/18 17%"],
-      ["p_met", "4/18 22%"],
-      ["p_met_elsewhere", "4/18 25%"],
-      ["p_start", "5/18 28%"],
-      ["p_noticed", "5/18 31%"],
-      ["p_laugh", "6/18 33%"],
-      ["p_laugh_first_date", "6/18 36%"],
-      ["p_sums", "7/18 39%"],
-      ["p_sums_laughing", "7/18 42%"],
-      ["p_feel", "8/18 44%"],
-      ["p_photos", "9/18 50%"],
-      ["p_partner_name", "10/18 56%"],
-      ["p_extras", "11/18 61%"],
-      ["p_x_names", "11/18 62%"],
-      ["p_x_dog_breed", "11/18 63%"],
-      ["p_x_dog_coat", "11/18 64%"],
-      ["p_x_cat_breed", "11/18 65%"],
-      ["p_x_cat_coat", "11/18 66%"],
-      ["p_tone", "12/18 67%"],
-      ["p_must", "13/18 72%"],
-      ["p_my_name", "14/18 78%"],
+      ["who_for", "1/19 5%"],
+      ["p_occasion", "2/17 12%"],
+      ["p_together", "3/17 18%"],
+      ["p_met", "4/17 24%"],
+      ["p_met_elsewhere", "4/17 26%"],
+      ["p_start", "5/17 29%"],
+      ["p_noticed", "5/17 32%"],
+      ["p_laugh", "6/17 35%"],
+      ["p_laugh_first_date", "6/17 38%"],
+      ["p_sums", "7/17 41%"],
+      ["p_sums_laughing", "7/17 44%"],
+      ["p_feel", "8/17 47%"],
+      ["p_photos", "9/17 53%"],
+      ["p_partner_name", "10/17 59%"],
+      ["p_extras", "11/17 65%"],
+      ["p_x_names", "11/17 66%"],
+      ["p_x_dog_breed", "11/17 67%"],
+      ["p_x_dog_coat", "11/17 68%"],
+      ["p_x_cat_breed", "11/17 69%"],
+      ["p_x_cat_coat", "11/17 70%"],
+      ["p_tone", "12/17 71%"],
+      ["p_must", "13/17 76%"],
+      ["p_my_name", "14/17 82%"],
     ]);
     expect(resolvePath(answers).current).toBe("p_gen_characters");
-    const tail = ["p_gen_characters", "p_gen_poster", "p_email", "p_length"].map((id) =>
+    const tail = ["p_gen_characters", "p_gen_poster", "p_length"].map((id) =>
       progressOf(id, answers),
     );
     expect(tail.map((t) => `${t.step}/${t.total} ${t.percent}%`)).toEqual([
-      "15/18 83%",
-      "16/18 89%",
-      "17/18 94%",
-      "18/18 100%",
+      "15/17 88%",
+      "16/17 94%",
+      "17/17 100%",
     ]);
   });
 
@@ -116,7 +115,7 @@ describe("funnel graph", () => {
     expect(noticed && optionsOf(noticed, makeCtx(she))[3]?.label).toBe("The way she moves");
   });
 
-  it("child path matches observed percentages and reaches the tail at 13/16", () => {
+  it("child path reaches the tail at 13/15", () => {
     const { answers, seen } = walk([
       ["who_for", sel("child")],
       ["c_occasion", sel("birthday")],
@@ -140,11 +139,11 @@ describe("funnel graph", () => {
       ["c_my_name", { kind: "text", text: "Sam" }],
     ]);
     expect(seen.slice(1, 6)).toEqual([
-      ["c_occasion", "2/16 13%"],
-      ["c_age", "3/16 19%"],
-      ["c_setting", "4/16 25%"],
-      ["c_loves", "5/16 31%"],
-      ["c_loves_vehicles", "5/16 34%"],
+      ["c_occasion", "2/15 13%"],
+      ["c_age", "3/15 20%"],
+      ["c_setting", "4/15 27%"],
+      ["c_loves", "5/15 33%"],
+      ["c_loves_vehicles", "5/15 37%"],
     ]);
     expect(resolveText(getNode("c_child_name")?.heading, makeCtx(answers))).toBe(
       "What's her name?",
@@ -153,7 +152,7 @@ describe("funnel graph", () => {
     expect(progressOf("c_gen_characters", answers).step).toBe(13);
   });
 
-  it("grandchild path matches observed percentages and reaches the tail at 14/17", () => {
+  it("grandchild path reaches the tail at 14/16", () => {
     const { answers, seen } = walk([
       ["who_for", sel("grandchild")],
       ["g_from", sel("both")],
@@ -193,10 +192,10 @@ describe("funnel graph", () => {
       ],
     ]);
     expect(seen.slice(1, 5)).toEqual([
-      ["g_from", "2/17 12%"],
-      ["g_occasion", "3/17 18%"],
-      ["g_age", "4/17 24%"],
-      ["g_setting", "5/17 29%"],
+      ["g_from", "2/16 13%"],
+      ["g_occasion", "3/16 19%"],
+      ["g_age", "4/16 25%"],
+      ["g_setting", "5/16 31%"],
     ]);
     expect(resolveText(getNode("g_loves_animals")?.heading, makeCtx(answers))).toBe(
       "Which animal does your grandchild love most?",
@@ -268,7 +267,7 @@ describe("funnel graph", () => {
     );
     expect(resolvePath(b).current).toBe("p_appearance_partner");
     expect(progressOf("p_appearance_partner", b).percent).toBe(
-      Math.round(((9 + 1 / 3) / 18) * 100),
+      Math.round(((9 + 1 / 3) / 17) * 100),
     );
   });
 

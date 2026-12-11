@@ -13,22 +13,18 @@ import type {
   AnswerRequest,
   CharacterView,
   DraftState,
-  EmailRequest,
   GenerationStatus,
   LengthRequest,
   RetryRequest,
   StartRequest,
   UploadUrlRequest,
 } from "../../src/lib/api-types";
-import { disposableMatcher, isValidEmail, normalizeEmail } from "../../src/lib/email/disposable";
 import { getAt, setAt, branchOf, MAX_KIDS } from "../../src/lib/funnel/answers";
 import { AnswerError, applyAnswer, type ScreenInput } from "../../src/lib/funnel/apply";
 import { isReachable, resolvePath } from "../../src/lib/funnel/graph";
 import type { Answers } from "../../src/lib/funnel/types";
 import { db, env, HttpError, MODE, UPLOADS } from "./db";
-import DISPOSABLE from "./disposable-domains";
 import { afterCharacter, createJobs, createPosterJob, pump, realStatus, requeue } from "./jobs";
-const isDisposable = disposableMatcher(DISPOSABLE);
 const PREFIX: Record<string, string> = { partner: "p_", child: "c_", grandchild: "g_" };
 
 // ----------------------------------------------------------------------------- http
@@ -627,20 +623,6 @@ const ROUTES: Record<string, Handler> = {
       .update({ deleted_at: new Date().toISOString() })
       .in("storage_path", paths);
     return generationStatus(d);
-  },
-
-  "POST /email": async (req, body: EmailRequest) => {
-    const d = await loadDraft(req);
-    if (!isReachable(tailId(d.answers, "email"), d.answers))
-      throw new HttpError(409, "not_ready", "Not there yet");
-    const email = normalizeEmail(String(body?.email ?? ""));
-    if (!isValidEmail(email)) return { ok: false, reason: "invalid" };
-    if (isDisposable(email) && !body.override) return { ok: false, reason: "disposable" };
-    await saveAnswers(d, setAt(d.answers, "email", email), {
-      email,
-      email_disposable_override: !!body.override && isDisposable(email),
-    });
-    return { ok: true, state: await stateOf(d) };
   },
 
   "POST /length": async (req, body: LengthRequest) => {

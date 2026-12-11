@@ -56,7 +56,7 @@ export type NodeType =
   | "long_text_chips" // textarea + insertable chips + Continue + Skip
   | "photo_slots" // n photo slots + "Continue without a photo"
   | "appearance" // short appearance set when no photo
-  | "tail"; // generation / email / length screens, rendered by their own pages
+  | "tail"; // generation / length screens, rendered by their own pages
 
 export type FunnelNode = {
   id: string;

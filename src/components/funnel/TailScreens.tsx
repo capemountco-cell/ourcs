@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Mail, Plus, X } from "lucide-react";
+import { Loader2, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { api, ApiFailure, uploadPhoto } from "@/lib/api";
+import { api, uploadPhoto } from "@/lib/api";
 import type { CharacterView, DraftState, GenerationStatus } from "@/lib/api-types";
 import { branchOf } from "@/lib/funnel/answers";
 import { TURNSTILE_SITE_KEY } from "@/lib/config";
@@ -131,7 +131,7 @@ function Characters({ state, prefix, go, token }: TailProps & { token: string })
       await markDone(`${prefix}gen_characters`);
       await api.startPoster();
       await markDone(`${prefix}gen_poster`);
-      go(`${prefix}email`);
+      go(`${prefix}length`);
     } catch {
       setLeaving(false);
     }
@@ -461,7 +461,7 @@ export function PosterScreen({ prefix, go }: TailProps) {
             onClick={() => {
               setLeaving(true);
               markDone(`${prefix}gen_poster`).then(
-                () => go(`${prefix}email`),
+                () => go(`${prefix}length`),
                 () => setLeaving(false),
               );
             }}
@@ -477,125 +477,6 @@ export function PosterScreen({ prefix, go }: TailProps) {
         </div>
       )}
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------- email
-
-export function EmailScreen({ state, prefix, go }: TailProps) {
-  const qc = useQueryClient();
-  const poster = qc.getQueryData<GenerationStatus>(GEN_KEY)?.poster;
-  const [email, setEmail] = useState(
-    typeof state.answers["email"] === "string" ? (state.answers["email"] as string) : "",
-  );
-  const [warn, setWarn] = useState<"disposable" | "invalid" | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  const send = async (override: boolean) => {
-    setBusy(true);
-    setErr(null);
-    try {
-      const r = await api.email(email, override);
-      if (!r.ok) {
-        setWarn(r.reason);
-        return;
-      }
-      qc.setQueryData(DRAFT_KEY, r.state);
-      go(`${prefix}length`);
-    } catch (e) {
-      setErr(e instanceof ApiFailure ? e.message : "Something went wrong.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        void send(false);
-      }}
-    >
-      <div className="mb-6 flex items-start gap-4">
-        <h1 className="flex-1 font-display text-[1.9rem] leading-[1.12] font-semibold tracking-tight">
-          Your story is ready to roll.
-        </h1>
-        {poster ? (
-          <div className="w-20 shrink-0 rotate-2">
-            {poster.image && !poster.image.startsWith("mock:") ? (
-              <img
-                src={stableUrl(poster.imageId, poster.image) ?? undefined}
-                alt=""
-                className="aspect-[2/3] w-full rounded-lg object-cover shadow-xl"
-              />
-            ) : (
-              <MockPoster title={poster.title} tagline={poster.tagline} small />
-            )}
-          </div>
-        ) : null}
-      </div>
-      <label htmlFor="email" className="mb-2 block text-lg font-semibold">
-        Where should we send your preview?
-      </label>
-      <div className="relative">
-        <Mail
-          className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink-soft"
-          aria-hidden
-        />
-        <input
-          id="email"
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          required
-          value={email}
-          onChange={(e) => {
-            setEmail(e.target.value);
-            setWarn(null);
-          }}
-          className="w-full rounded-2xl border-2 border-ink/80 bg-paper py-3.5 pr-4 pl-12 text-lg outline-none focus:border-evergreen"
-        />
-      </div>
-      {warn === "disposable" ? (
-        <div role="alert" className="mt-3 rounded-2xl border-2 border-gold-deep bg-paper px-4 py-3">
-          <p>
-            That looks like a throwaway address. Those inboxes vanish after a while, and your
-            preview and movie would vanish with them.
-          </p>
-          <button
-            type="button"
-            onClick={() => void send(true)}
-            className="mt-2 font-semibold underline underline-offset-4"
-          >
-            This address is right, continue
-          </button>
-        </div>
-      ) : null}
-      {warn === "invalid" ? (
-        <p role="alert" className="mt-3 text-destructive">
-          Please check the email address.
-        </p>
-      ) : null}
-      <p className="mt-4 rounded-2xl bg-cream-deep px-4 py-3 text-base text-ink-soft">
-        We'll send your preview here. If you haven't ordered, we'll remind you no more than three
-        times, plus once before the Christmas order deadline. Details in our{" "}
-        <a href="/privacy" className="underline underline-offset-4">
-          Privacy Policy
-        </a>
-        .
-      </p>
-      {err ? (
-        <p role="alert" className="mt-3 text-destructive">
-          {err}
-        </p>
-      ) : null}
-      <div className="mt-5">
-        <PrimaryButton type="submit" disabled={!email.trim()} loading={busy}>
-          {busy ? "Getting your preview ready…" : "Send me my preview"}
-        </PrimaryButton>
-      </div>
-    </form>
   );
 }
 

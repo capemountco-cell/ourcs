@@ -170,7 +170,7 @@ function applyRaw(
       return setAt(answers, n.writes ?? "", out);
     }
     case "tail": {
-      // email and length have their own endpoints; this only marks progress screens done.
+      // length has its own endpoint; this only marks progress screens done.
       if (input.kind !== "done" || !n.writes?.startsWith("tail."))
         throw new AnswerError("use the dedicated endpoint");
       return setAt(answers, n.writes, true);

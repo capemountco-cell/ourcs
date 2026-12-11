@@ -26,9 +26,12 @@ import type {
 
 export const START = "who_for";
 
-/** N per branch. Step 1 is shown "of 20" before the branch is known. */
-export const TOTAL_STEPS: Record<Branch, number> = { partner: 18, child: 16, grandchild: 17 };
-export const PRE_BRANCH_TOTAL = 20;
+/**
+ * N per branch. Step 1 is shown "of 19" before the branch is known.
+ * One less than the reference flow: we have no email step (the preview is a link).
+ */
+export const TOTAL_STEPS: Record<Branch, number> = { partner: 17, child: 15, grandchild: 16 };
+export const PRE_BRANCH_TOTAL = 19;
 
 const PREFIX: Record<Branch, string> = { partner: "p_", child: "c_", grandchild: "g_" };
 
@@ -404,11 +407,10 @@ function addPhotos(
 }
 
 function addTail(P: string, branch: Branch, first: number) {
-  const ids = ["gen_characters", "gen_poster", "email", "length"] as const;
+  const ids = ["gen_characters", "gen_poster", "length"] as const;
   const headings = [
     "We're drawing your characters",
     "Your movie poster",
-    "Where should we send your preview?",
     "How long should your fairy tale be?",
   ];
   ids.forEach((t, i) =>
@@ -417,7 +419,7 @@ function addTail(P: string, branch: Branch, first: number) {
       branch,
       type: "tail",
       heading: headings[i] ?? t,
-      writes: t === "email" ? "email" : t === "length" ? "length" : `tail.${t}`,
+      writes: t === "length" ? "length" : `tail.${t}`,
       stepIndex: first + i,
       next: to(i < ids.length - 1 ? `${P}${ids[i + 1]}` : null),
     }),

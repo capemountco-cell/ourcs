@@ -5,12 +5,7 @@ import { useState } from "react";
 import { FunnelShell } from "@/components/funnel/FunnelShell";
 import { FunnelError, FunnelLoading } from "@/components/funnel/Loading";
 import { QuestionScreen } from "@/components/funnel/QuestionScreen";
-import {
-  CharactersScreen,
-  EmailScreen,
-  LengthScreen,
-  PosterScreen,
-} from "@/components/funnel/TailScreens";
+import { CharactersScreen, LengthScreen, PosterScreen } from "@/components/funnel/TailScreens";
 import { DRAFT_KEY, useDraft, useSaveQueue } from "@/components/funnel/useDraft";
 import { api, ApiFailure } from "@/lib/api";
 import type { DraftState } from "@/lib/api-types";
@@ -29,7 +24,6 @@ export const Route = createFileRoute("/create/$node")({
 const TAIL = {
   gen_characters: CharactersScreen,
   gen_poster: PosterScreen,
-  email: EmailScreen,
   length: LengthScreen,
 };
 

@@ -61,10 +61,6 @@ export type RetryRequest = { step: "story" | "characters" | "poster"; person?: s
 
 export type AdjustRequest = { person: string; paths: string[] };
 
-export type EmailRequest = { email: string; override: boolean };
-export type EmailResponse =
-  { ok: true; state: DraftState } | { ok: false; reason: "disposable" | "invalid" };
-
 export type LengthRequest = { length: "90s" | "120s" | "180s" };
 
 export type ApiError = { error: string; message: string };

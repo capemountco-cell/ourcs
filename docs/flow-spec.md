@@ -544,3 +544,17 @@ the `XMAS_SIMULATE_PHOTO_REFUSAL=1` secret (set only for the test, then removed)
 
 **Known gaps.** Extra kids have no age question, so the model guesses their age. Editing answers after
 generation has started does not redraw anything.
+
+---
+
+## 13. Change: no email step (2026-12-11)
+
+Owner's decision: we don't collect email for the preview. The preview is simply a link (`/p/[token]`),
+shown straight after the length step, with a "Keep this link" box (copy and share). The draft key in
+localStorage still resumes the funnel on the same device.
+
+- Tail is now characters → poster → length → preview. N drops by one: partner 17, child 15,
+  grandchild 16, and 19 before the branch is known. Percentages follow the same formula.
+- Removed: the email screen, `POST /email`, the disposable-domain list and its update script.
+  The `email*` and `reminder*` columns on `xmas_drafts` stay unused for now.
+- Reminder emails (stage 7) are dropped with it. Email for orders is still open (see the stage 4 notes).

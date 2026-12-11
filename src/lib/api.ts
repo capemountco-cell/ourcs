@@ -3,7 +3,6 @@ import type { ScreenInput } from "./funnel/apply";
 import type {
   ApiError,
   DraftState,
-  EmailResponse,
   GenerationStatus,
   InitResponse,
   UploadUrlResponse,
@@ -71,8 +70,6 @@ export const api = {
   status: () => call<GenerationStatus>("GET", "/generate/status"),
   adjust: (person: string, paths: string[]) =>
     call<GenerationStatus>("POST", "/adjust", { person, paths }),
-  email: (email: string, override: boolean) =>
-    call<EmailResponse>("POST", "/email", { email, override }),
   length: (length: string) => call<DraftState>("POST", "/length", { length }),
 };
 
