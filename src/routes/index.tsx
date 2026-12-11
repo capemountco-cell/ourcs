@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
+import { Logo } from "@/components/Logo";
 import { BRAND_NAME } from "@/lib/brand";
 
 // The home route ships no og:image, so serve-time hosting can inject the
@@ -23,7 +24,7 @@ function Index() {
   return (
     <main className="grid min-h-dvh place-items-center bg-navy px-6 text-center text-cream">
       <div className="max-w-md">
-        <p className="font-display text-lg text-gold">{BRAND_NAME}</p>
+        <Logo className="mx-auto w-44 text-gold" />
         <h1 className="mt-3 font-display text-4xl leading-tight font-semibold">
           A Christmas movie starring the people you love
         </h1>

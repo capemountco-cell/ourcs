@@ -1,2 +1,3 @@
-// Brand name placeholder until the brand is set. Swap here only.
-export const BRAND_NAME = "{{BRAND_NAME}}";
+// Brand constants. Swap here only.
+export const BRAND_NAME = "Our Christmas Story";
+export const SITE_URL = "https://ourchristmasstory.org";

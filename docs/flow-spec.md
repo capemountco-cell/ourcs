@@ -558,3 +558,20 @@ localStorage still resumes the funnel on the same device.
 - Removed: the email screen, `POST /email`, the disposable-domain list and its update script.
   The `email*` and `reminder*` columns on `xmas_drafts` stay unused for now.
 - Reminder emails (stage 7) are dropped with it. Email for orders is still open (see the stage 4 notes).
+
+## 14. Brand, domain, link-only orders (2026-12-11)
+
+- Brand **Our Christmas Story**, domain `https://ourchristmasstory.org` (`src/lib/brand.ts`).
+  The hand-lettered wordmark is `public/brand/logo.png`, an alpha mask drawn by `<Logo>` in the
+  current text colour. Favicons are gold on navy (`favicon.ico`, `apple-touch-icon.png`,
+  `brand/icon-*.png`).
+- **Orders are link-only, like the preview.** We send no email of our own (no receipt, "script ready"
+  or "movie delivered" mail). After checkout the buyer lands on their order page, which shows the
+  status and later the script review and the movie; the page repeats the "keep this link" box. Stripe
+  may still send its own receipt if receipts are on in the Stripe dashboard; that is Stripe's setting.
+- Stripe return URLs are built server-side from an allowlist (the domain plus the Lovable preview
+  host), never from the request.
+- **Example people are fictional.** `public/examples/` holds four generated "phone photos" of
+  made-up people (Matt, Jess, Mia, Sam) and what our real pipeline drew from them (characters and two
+  posters). Wherever they appear they are labelled as examples, never as customers, and never paired
+  with a quote or a rating.

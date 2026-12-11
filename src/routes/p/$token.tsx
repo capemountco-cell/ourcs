@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Check, Copy, Share2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { Logo } from "@/components/Logo";
 import { BRAND_NAME } from "@/lib/brand";
 
 export const Route = createFileRoute("/p/$token")({
@@ -19,6 +20,7 @@ function PreviewStub() {
   return (
     <main className="grid min-h-dvh place-items-center bg-cream px-6 text-center text-ink">
       <div className="w-full max-w-sm">
+        <Logo className="mx-auto mb-6 w-28 text-evergreen" />
         <p className="text-sm font-semibold tracking-wide text-gold-deep uppercase">Preview</p>
         <h1 className="mt-2 font-display text-3xl font-semibold">Your preview is ready</h1>
         <p className="mt-3 text-ink-soft">
