@@ -28,3 +28,15 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules (ours, not Lovable's)
+
+- **Database is the owner's own Supabase project `fillsign`, not Lovable Cloud.**
+  Lovable Cloud is enabled on this project but unused; never write to it.
+- `fillsign` is shared with other apps: every object of this app is prefixed
+  `xmas_` (tables, enums, functions) and its buckets are `xmas-uploads` and
+  `xmas-media`. Never touch objects without that prefix.
+- Schema changes are applied through the Supabase connector as named migrations
+  (`xmas_*`) and mirrored in `docs/schema.sql`. Do not add `supabase/migrations/`.
+- All `xmas_` tables are service-role only (RLS on, no policies); browser code
+  never gets the service role key.
