@@ -5,13 +5,16 @@ import {
   BookOpen,
   Camera,
   Clapperboard,
+  Eye,
   Gift,
+  Heart,
   Lock,
   Mail,
   Menu,
   Moon,
   Music,
   PenLine,
+  Share2,
   ShieldCheck,
   Sparkles,
   Star,
@@ -43,7 +46,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Answer a few questions, add a photo or two, and we'll make an animated Christmas movie starring your family. Free preview, no card needed.",
+          "An animated Christmas movie starring the people you love, made from your story and a photo or two. Free preview, you approve the script, ready within 24 hours.",
       },
     ],
   }),
@@ -54,7 +57,7 @@ const DEADLINE = orderDeadline(import.meta.env["VITE_ORDER_DEADLINE"] as string 
 
 function Cta({
   className = "",
-  children = "Make my movie",
+  children = "Start my free preview",
 }: {
   className?: string;
   children?: ReactNode;
@@ -75,6 +78,7 @@ function Landing() {
       <Header />
       <Hero />
       <Sample />
+      <Why />
       <BeforeAfter />
       <HowItWorks />
       <Reviews />
@@ -169,20 +173,29 @@ function Hero() {
       <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 pt-14 pb-20 md:grid-cols-[1.15fr_0.85fr] md:pt-24 md:pb-28">
         <div className="text-center md:text-left">
           <p className="text-sm font-semibold tracking-[0.18em] text-gold uppercase">
-            An animated Christmas movie
+            The gift they'll watch every year
           </p>
           <h1 className="mt-3 font-display text-4xl leading-[1.05] font-semibold sm:text-6xl">
             Starring the people you love
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-lg text-cream/85 md:mx-0">
-            Tell us your story in a few minutes and add a photo or two. We'll turn your family into
-            animated characters and make a narrated Christmas movie all about you.
+            Answer a few questions and add a photo or two. We turn your family into animated
+            characters and write a narrated Christmas movie from your memories, traditions and
+            inside jokes. You approve the script, and it's yours within 24 hours.
           </p>
           <div className="mt-8 flex flex-col items-center gap-3 md:items-start">
             <Cta />
-            <p className="flex items-center gap-1.5 text-sm text-cream/80">
-              <Sparkles className="size-4 text-gold" aria-hidden /> Free preview, no card needed
-            </p>
+            <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm text-cream/80 md:justify-start">
+              {[
+                "Free preview, no card needed",
+                "You approve the script",
+                "One payment, no subscription",
+              ].map((t) => (
+                <li key={t} className="flex items-center gap-1.5">
+                  <Sparkles className="size-4 text-gold" aria-hidden /> {t}
+                </li>
+              ))}
+            </ul>
             <p className="text-sm text-cream/70">
               Order by <strong className="text-cream">{deadlineLabel(DEADLINE)}</strong> for
               delivery before Christmas.
@@ -241,10 +254,56 @@ function Section({
 
 function Sample() {
   return (
-    <Section id="sample" kicker="Watch" title="A sample movie" dark>
+    <Section id="sample" kicker="Watch" title="See what yours could look like" dark>
       <SampleMovie fallbackPoster="/examples/scene-fireplace.webp" className="mx-auto max-w-4xl" />
       <p className="mt-4 text-center text-sm text-cream/70">
-        Every movie is written from your answers: your names, your memories, your inside jokes.
+        An example movie, made with AI-generated people. Yours is written from your answers: your
+        names, your memories, your inside jokes.
+      </p>
+    </Section>
+  );
+}
+
+const WHY = [
+  {
+    icon: Heart,
+    title: "It's about you, not a template",
+    text: "The story comes from your answers: your names, how you met, your traditions, the jokes only your family gets.",
+  },
+  {
+    icon: Eye,
+    title: "See it before you pay",
+    text: "Your animated characters and movie poster are free to preview. No card needed.",
+  },
+  {
+    icon: PenLine,
+    title: "You approve the script",
+    text: "Read it first and ask for changes before anything is animated.",
+  },
+  {
+    icon: Share2,
+    title: "A keepsake to keep and share",
+    text: "Your names in the end credits, a dedication from you, downloads to keep and a private link to share with family.",
+  },
+];
+
+function Why() {
+  return (
+    <Section kicker="Why it's different" title="The most personal gift you can give">
+      <ul className="grid gap-5 sm:grid-cols-2">
+        {WHY.map((w) => (
+          <li key={w.title} className="flex gap-4 rounded-2xl bg-paper p-5 ring-1 ring-line">
+            <w.icon className="size-7 shrink-0 text-evergreen" aria-hidden />
+            <div>
+              <h3 className="font-display text-xl font-semibold">{w.title}</h3>
+              <p className="mt-1 text-ink-soft">{w.text}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="mx-auto mt-8 max-w-2xl text-center text-lg text-ink-soft">
+        Stuck on what to get the people who have everything? Make them the stars of their own
+        Christmas movie, perfect for parents, grandparents, partners and kids.
       </p>
     </Section>
   );
@@ -301,19 +360,19 @@ const STEPS = [
   },
   {
     icon: Gift,
-    title: "Your poster appears instantly",
-    text: "See your characters, your movie poster and the story outline before you pay anything.",
+    title: "See it free, before you pay",
+    text: "Your characters, your movie poster and the story outline appear right away. No card needed.",
   },
   {
     icon: Clapperboard,
-    title: "Your movie arrives",
-    text: "Approve the script, and your narrated movie is ready within 24 hours, on your own page.",
+    title: "Approve it, and it's yours",
+    text: "Read the script and ask for changes. Once you approve it, your narrated movie is ready within 24 hours, with a private link to share.",
   },
 ];
 
 function HowItWorks() {
   return (
-    <Section id="how" kicker="How it works" title="Four steps to your movie">
+    <Section id="how" kicker="How it works" title="From your story to your movie in four steps">
       <ol className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map((s, i) => (
           <li key={s.title} className="rounded-2xl bg-paper p-5 ring-1 ring-line">
@@ -433,7 +492,8 @@ function Pricing() {
         ))}
       </div>
       <p className="mt-5 text-center text-sm text-ink-soft">
-        One-time payment. You see your characters and poster first, free.
+        One payment, no subscription. See your characters and poster free first, and every movie has
+        a 14-day money-back guarantee.
       </p>
     </Section>
   );
