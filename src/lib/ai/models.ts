@@ -24,7 +24,11 @@ export function models(env: Env) {
      */
     keyframeSize: env("OPENAI_KEYFRAME_SIZE") ?? "1920x1088",
     /** Replicate models; input schemas read from the live API on 2026-12-11. */
-    i2v: env("REPLICATE_I2V_MODEL") ?? "bytedance/seedance-1-pro-fast",
+    /**
+     * Seedance 1 Pro (not "Pro Fast"): follows the camera and acting directions far more
+     * often. Chosen 2026-12-11 after a side-by-side test. About 2.5x the per-second price.
+     */
+    i2v: env("REPLICATE_I2V_MODEL") ?? "bytedance/seedance-1-pro",
     i2vResolution: env("REPLICATE_I2V_RESOLUTION") ?? "1080p",
     music: env("REPLICATE_MUSIC_MODEL") ?? "elevenlabs/music",
     song: env("REPLICATE_SONG_MODEL") ?? "minimax/music-1.5",
@@ -84,6 +88,8 @@ export const REPLICATE_PRICES: Record<string, { perSecond?: number; perRun?: num
   "bytedance/seedance-1-pro-fast@480p": { perSecond: 0.015 },
   "bytedance/seedance-1-pro-fast@720p": { perSecond: 0.025 },
   "bytedance/seedance-1-pro-fast@1080p": { perSecond: 0.06 },
+  "bytedance/seedance-1-pro@480p": { perSecond: 0.03 },
+  "bytedance/seedance-1-pro@1080p": { perSecond: 0.15 },
   "kwaivgi/kling-v2.5-turbo-pro": { perSecond: 0.07 },
   "elevenlabs/music": { perSecond: 0.008 },
   "minimax/music-1.5": { perRun: 0.03 },
@@ -97,3 +103,22 @@ export function replicateCost(model: string, seconds: number): number {
 
 /** gpt-4o-mini-tts: about $0.015 per minute of speech (estimate from 150 words/minute). */
 export const TTS_USD_PER_MINUTE = 0.015;
+
+/**
+ * Replicate credit one paid order will use (USD): every story second animated, the score,
+ * and the song if bought. For buying credit ahead of production; an estimate from
+ * REPLICATE_PRICES, not a bill.
+ */
+export function replicateEstimate(o: {
+  storySeconds: number;
+  addons: string[];
+  i2v: string;
+  i2vResolution: string;
+  music: string;
+  song: string;
+}): number {
+  const clips = replicateCost(`${o.i2v}@${o.i2vResolution}`, o.storySeconds);
+  const score = replicateCost(o.music, Math.min(300, o.storySeconds + 46));
+  const song = o.addons.includes("song") ? replicateCost(o.song, 0) : 0;
+  return Math.round((clips + score + song) * 100) / 100;
+}

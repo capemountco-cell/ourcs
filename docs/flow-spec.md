@@ -610,7 +610,7 @@ localStorage still resumes the funnel on the same device.
   per chapter (2 rounds; moderated; only the changed chapters are rewritten and redrawn), writes the
   letter if bought (moderated, 1 500 chars) and approves.
 - **Production (stage 6).** On approval: a still per shot (gpt-image, character sheets as references),
-  image-to-video per shot on Replicate (`bytedance/seedance-1-pro-fast`, 6 s, 1080p by default;
+  image-to-video per shot on Replicate (`bytedance/seedance-1-pro`, 2 to 10 s per shot, 1080p by default;
   `REPLICATE_I2V_RESOLUTION` overrides), narration per shot (gpt-4o-mini-tts, voice `fable`), score
   (`elevenlabs/music`, instrumental), and the add-ons: song (`minimax/music-1.5`, lyrics written first),
   letter read aloud, bedtime story (text + TTS). Replicate completes by webhook
