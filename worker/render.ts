@@ -163,7 +163,11 @@ const fades = (seconds: number, fadeIn: boolean, fadeOut: boolean) =>
     fadeOut ? `fade=t=out:st=${Math.max(0, seconds - FADE)}:d=${FADE}` : "",
   ].filter(Boolean);
 
-const COVER = `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1`;
+// Fill 16:9 from any shape. Clips come back 4:3 and stills 3:2, so the crop keeps more of
+// the top than the bottom: heads matter, floors don't.
+const COVER =
+  `scale=${W}:${H}:force_original_aspect_ratio=increase,` +
+  `crop=${W}:${H}:(in_w-${W})/2:(in_h-${H})*0.3,setsar=1`;
 const ENCODE = [
   "-c:v",
   "libx264",
