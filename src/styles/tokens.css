@@ -1,0 +1,32 @@
+/*
+ * Brand tokens: the one place to swap the look. Tailwind v4 has no
+ * tailwind.config.ts; src/styles.css maps these onto the shadcn variables and
+ * registers them as utilities in @theme inline (bg-evergreen, text-gold, font-display…).
+ *
+ * Direction: deep evergreen and midnight navy, warm cream surfaces, one gold accent,
+ * an expressive serif for display and a clean sans for UI.
+ */
+:root {
+  /* palette */
+  --brand-evergreen: oklch(0.34 0.065 163);
+  --brand-evergreen-deep: oklch(0.25 0.05 165);
+  --brand-navy: oklch(0.2 0.045 262);
+  --brand-navy-soft: oklch(0.28 0.05 262);
+  --brand-cream: oklch(0.972 0.016 85);
+  --brand-cream-deep: oklch(0.93 0.03 84);
+  --brand-paper: oklch(0.992 0.006 85);
+  --brand-ink: oklch(0.23 0.03 255);
+  --brand-ink-soft: oklch(0.47 0.025 255);
+  --brand-line: oklch(0.86 0.022 85);
+  --brand-gold: oklch(0.8 0.13 82);
+  --brand-gold-deep: oklch(0.6 0.12 72);
+  --brand-danger: oklch(0.55 0.19 28);
+
+  /* type */
+  --brand-font-display: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
+  --brand-font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* shape */
+  --brand-radius: 1rem;
+  --brand-tap: 3.5rem; /* minimum height of a tappable answer */
+}

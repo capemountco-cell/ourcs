@@ -40,3 +40,7 @@ use the editor.
   (`xmas_*`) and mirrored in `docs/schema.sql`. Do not add `supabase/migrations/`.
 - All `xmas_` tables are service-role only (RLS on, no policies); browser code
   never gets the service role key.
+- Backend is the `xmas-api` edge function on `fillsign` (source in `edge/`, deployed
+  with `scripts/deploy-edge.sh`). Keys live in the fillsign project's Supabase secrets.
+  Do not use Lovable Cloud, Lovable secrets, or the Lovable AI gateway for this app;
+  model calls go straight to OpenAI/Replicate from the edge function.
