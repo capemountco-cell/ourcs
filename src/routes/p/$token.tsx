@@ -355,7 +355,7 @@ const ADDON_COPY: Record<AddonId, { sub: (p: PreviewView) => string; icon: React
 };
 
 function OrderBlock({ p, token }: { p: PreviewView; token: string }) {
-  // Testing mode: only for the owner's browser (signed in to /admin), never for customers.
+  // Testing mode: only for the owner's browser (signed in to /aaravos), never for customers.
   const freeTest = useFreeTest();
   const [length, setLength] = useState<Length>(p.length ?? "90s");
   const [addons, setAddons] = useState<AddonId[]>([]);
@@ -518,7 +518,7 @@ function OrderBlock({ p, token }: { p: PreviewView; token: string }) {
   );
 }
 
-/** Free test orders left, when this browser is signed in to /admin; else 0. */
+/** Free test orders left, when this browser is signed in to /aaravos; else 0. */
 function useFreeTest() {
   const [left, setLeft] = useState(0);
   useEffect(() => {
