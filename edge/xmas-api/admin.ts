@@ -7,7 +7,8 @@ import { branchOf, kidsCount } from "../../src/lib/funnel/answers";
 import type { Answers } from "../../src/lib/funnel/types";
 import { db, HttpError, MEDIA } from "./db";
 import { orderJobs, pumpOrder, resetJob, signed, startOrder } from "./pipeline";
-import { getModel } from "./replicate";
+import { motionPrompt, type ScriptShot } from "../../src/lib/ai/production";
+import { createPrediction, getModel, getPrediction, outputUrl } from "./replicate";
 
 export async function adminOrders() {
   const { data: orders } = await db
@@ -397,4 +398,72 @@ export async function adminReplicateModel(name: unknown) {
   const m = await getModel(name);
   const input = m.latest_version?.openapi_schema?.components?.schemas?.Input?.properties ?? {};
   return { name, description: m.description, runs: m.run_count, input };
+}
+
+/**
+ * Model comparison: animate some shots of an order's latest script again with another
+ * image-to-video model, from the same keyframe and prompt. The order is not touched; the
+ * clips land under tests/ in the media bucket. Poll with adminI2vResult.
+ */
+export async function adminI2vTest(body: { orderId?: unknown; idxs?: unknown; model?: unknown }) {
+  const { orderId, idxs, model } = body;
+  if (
+    typeof orderId !== "string" ||
+    typeof model !== "string" ||
+    !/^[\w.-]+\/[\w.-]+$/.test(model) ||
+    !Array.isArray(idxs) ||
+    !idxs.length ||
+    idxs.length > 6
+  )
+    throw new HttpError(400, "bad_request", "orderId, model and 1 to 6 idxs required");
+  const { data: script } = await db
+    .from("xmas_scripts")
+    .select("id")
+    .eq("order_id", orderId)
+    .order("version", { ascending: false })
+    .limit(1)
+    .single();
+  const { data: shots } = await db
+    .from("xmas_shots")
+    .select("idx, duration_s, camera, action, performance, keyframe_path")
+    .eq("script_id", script!.id)
+    .in("idx", idxs.map(Number));
+  const out = [];
+  for (const sh of shots ?? []) {
+    const image = await signed(sh.keyframe_path as string, 6 * 3600);
+    if (!image) continue;
+    const duration = Math.round(Number(sh.duration_s));
+    const p = await createPrediction(model, {
+      image,
+      prompt: motionPrompt(sh as unknown as ScriptShot),
+      duration,
+      resolution: "1080p",
+    });
+    out.push({ idx: sh.idx, duration, prediction: p.id });
+  }
+  return { model, predictions: out };
+}
+
+/** A test prediction's state; once done, its clip is saved under tests/ and signed. */
+export async function adminI2vResult(id: unknown, name: unknown) {
+  if (typeof id !== "string" || typeof name !== "string" || !/^[\w.-]+$/.test(name))
+    throw new HttpError(400, "bad_request", "id and name required");
+  const p = await getPrediction(id);
+  if (p.status !== "succeeded") return { status: p.status, error: p.error };
+  const url = outputUrl(p.output);
+  if (!url) return { status: "no_output" };
+  const res = await fetch(url);
+  const path = `tests/${name}.mp4`;
+  const { error } = await db.storage
+    .from(MEDIA)
+    .upload(path, new Uint8Array(await res.arrayBuffer()), {
+      contentType: "video/mp4",
+      upsert: true,
+    });
+  if (error) throw error;
+  return {
+    status: "succeeded",
+    predictTime: p.metrics?.predict_time ?? null,
+    url: await signed(path, 6 * 3600),
+  };
 }
