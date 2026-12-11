@@ -31,6 +31,8 @@ import {
   adminStripe,
   adminStripeWebhook,
   adminReplicateModel,
+  adminI2vTest,
+  adminI2vResult,
   adminModerate,
   adminOrder,
   adminOrders,
@@ -770,6 +772,15 @@ const ROUTES: Record<string, Handler> = {
     if (typeof body?.orderId !== "string")
       throw new HttpError(400, "bad_request", "orderId required");
     return remakeOrder(body.orderId);
+  },
+  "POST /admin/i2v-test": async (req, body) => {
+    requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
+    return adminI2vTest(body ?? {});
+  },
+  "GET /admin/i2v-test": async (req) => {
+    requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
+    const q = new URL(req.url).searchParams;
+    return adminI2vResult(q.get("id"), q.get("name"));
   },
   "GET /admin/replicate/model": async (req) => {
     requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
