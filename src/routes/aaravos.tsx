@@ -16,35 +16,88 @@ export const Route = createFileRoute("/aaravos")({
 // localStorage on this device. Nothing here is reachable without it.
 function AdminPage() {
   const [key, setKey] = useState<string | null>(null);
-  useEffect(() => setKey(adminKey.get()), []);
-  if (!key) return <Login onKey={(k) => (adminKey.set(k), setKey(k))} />;
+  // A sign-in link (/aaravos#key=...) signs this device in once; the hash never reaches a server
+  // and is wiped from the address bar straight away.
+  const [linkKey, setLinkKey] = useState<string | null>(null);
+  useEffect(() => {
+    const m = /^#key=(.+)$/.exec(window.location.hash);
+    if (m?.[1]) {
+      window.history.replaceState(null, "", window.location.pathname);
+      setLinkKey(decodeURIComponent(m[1]));
+    }
+    setKey(adminKey.get());
+  }, []);
+  if (!key) return <Login initial={linkKey} onKey={(k) => (adminKey.set(k), setKey(k))} />;
   return <Dashboard onLogout={() => (adminKey.clear(), setKey(null))} />;
 }
 
-function Login({ onKey }: { onKey: (k: string) => void }) {
+/** Checks the key with the server before keeping it, so a wrong key says so. */
+async function verifyKey(raw: string): Promise<string | null> {
+  const k = raw.replace(/\s+/g, "");
+  if (!k) return "Enter the admin key.";
+  adminKey.set(k);
+  try {
+    await adminApi.settings();
+    return null;
+  } catch (e) {
+    adminKey.clear();
+    return e instanceof ApiFailure && e.status === 401
+      ? "That key isn't right. Paste it again, with nothing before or after it."
+      : "Couldn't reach the server. Check your connection and try again.";
+  }
+}
+
+function Login({ initial, onKey }: { initial: string | null; onKey: (k: string) => void }) {
   const [v, setV] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const submit = async (raw: string) => {
+    setBusy(true);
+    setErr(null);
+    const problem = await verifyKey(raw);
+    setBusy(false);
+    if (problem) setErr(problem);
+    else onKey(raw.replace(/\s+/g, ""));
+  };
+  useEffect(() => {
+    if (initial) void submit(initial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial]);
   return (
     <main className="grid min-h-dvh place-items-center bg-cream p-6 text-ink">
       <form
-        className="w-full max-w-sm rounded-2xl bg-paper p-6 ring-1 ring-line"
+        className="w-full max-w-sm min-w-0 rounded-2xl bg-paper p-6 ring-1 ring-line"
         onSubmit={(e) => {
           e.preventDefault();
-          if (v.trim()) onKey(v.trim());
+          void submit(v);
         }}
       >
         <h1 className="font-display text-2xl font-semibold">Admin</h1>
         <label className="mt-4 block text-sm font-semibold">
           Admin key
+          {/* 16px text stops iPhone zooming in; no autofill so an old saved password can't slip in. */}
           <input
             type="password"
-            autoComplete="current-password"
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             value={v}
             onChange={(e) => setV(e.target.value)}
-            className="mt-1 w-full rounded-xl border-2 border-line bg-cream px-3 py-2"
+            className="mt-1 w-full min-w-0 rounded-xl border-2 border-line bg-cream px-3 py-2 text-base font-normal"
           />
         </label>
-        <button className="mt-4 min-h-tap w-full rounded-xl bg-evergreen font-semibold text-cream">
-          Open
+        {err ? (
+          <p role="alert" className="mt-3 text-sm text-red-700">
+            {err}
+          </p>
+        ) : null}
+        <button
+          disabled={busy}
+          className="mt-4 flex min-h-tap w-full items-center justify-center gap-2 rounded-xl bg-evergreen font-semibold text-cream disabled:opacity-70"
+        >
+          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+          {busy ? "Checking…" : "Open"}
         </button>
       </form>
     </main>

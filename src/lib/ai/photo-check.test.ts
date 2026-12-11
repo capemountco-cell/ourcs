@@ -20,9 +20,7 @@ describe("photo check", () => {
     expect(issueOf({ ...good, real_photo: false, people_count: 3 })).toBe("not_photo");
     expect(issueOf({ ...good, face_visible: false, people_count: 0 })).toBe("no_face");
     expect(issueOf({ ...good, people_count: 2, face_obscured: true })).toBe("several_people");
-    expect(issueOf({ ...good, face_obscured: true, face_large_enough: false })).toBe(
-      "face_hidden",
-    );
+    expect(issueOf({ ...good, face_obscured: true, face_large_enough: false })).toBe("face_hidden");
     expect(issueOf({ ...good, face_large_enough: false })).toBe("face_small");
     expect(issueOf({ ...good, too_dark_or_blurry: true })).toBe("dark_blurry");
   });
