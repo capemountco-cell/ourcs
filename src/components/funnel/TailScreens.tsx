@@ -218,23 +218,15 @@ function Characters({ state, prefix, go, token }: TailProps & { token: string })
 }
 
 function WaitingScene() {
-  // Stand-in for the waiting illustration (generated with the option art).
+  // Our own illustration (scripts/generate-option-art.ts), no real people.
   return (
-    <div className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-[linear-gradient(160deg,var(--brand-navy-soft),var(--brand-navy))]">
-      <div
-        aria-hidden
-        className="absolute inset-0 opacity-60 [background-image:radial-gradient(white_1px,transparent_1.6px)] [background-size:26px_26px] motion-safe:animate-[pulse_4s_ease-in-out_infinite]"
-      />
-      <div
-        aria-hidden
-        className="absolute inset-x-[18%] top-[22%] bottom-[30%] rounded-t-[40%] border-4 border-cream/30"
-      />
-      <div aria-hidden className="absolute inset-x-0 bottom-0 h-[30%] bg-evergreen-deep" />
-      <div
-        aria-hidden
-        className="absolute bottom-[26%] left-1/2 size-10 -translate-x-1/2 rounded-full bg-gold/90 blur-md"
-      />
-    </div>
+    <img
+      src="/art/waiting.webp"
+      alt=""
+      width={1200}
+      height={900}
+      className="aspect-[4/3] w-full rounded-3xl bg-navy object-cover"
+    />
   );
 }
 
