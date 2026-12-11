@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Logo } from "@/components/Logo";
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -10,7 +10,7 @@ type Props = {
   children: ReactNode;
 };
 
-/** Funnel chrome: back arrow, "Step X of N", "% done", progress bar, footer links. */
+/** Funnel chrome: back arrow, "Step X of N", "% done", progress bar, logo footer. */
 export function FunnelShell({ step, total, percent, onBack, children }: Props) {
   return (
     <div className="flex min-h-dvh flex-col bg-cream text-ink">
@@ -53,13 +53,10 @@ export function FunnelShell({ step, total, percent, onBack, children }: Props) {
         </div>
       </header>
       <main className="mx-auto w-full max-w-md flex-1 px-5 pt-4 pb-10">{children}</main>
-      <footer className="mx-auto flex w-full max-w-md justify-center gap-6 px-5 pb-8 text-sm text-ink-soft">
-        <Link to="/legal" className="underline underline-offset-4 hover:text-ink">
-          Legal notice
-        </Link>
-        <Link to="/privacy" className="underline underline-offset-4 hover:text-ink">
-          Privacy Policy
-        </Link>
+      {/* The wordmark at the landing header's size. The legal pages stay linked from the
+          landing footer and the cookie banner. */}
+      <footer className="mx-auto flex w-full max-w-md justify-center px-5 pt-2 pb-8">
+        <Logo className="w-14 text-evergreen sm:w-20" />
       </footer>
     </div>
   );
