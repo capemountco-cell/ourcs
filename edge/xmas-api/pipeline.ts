@@ -11,6 +11,7 @@ import { castOf, characterBrief, displayName } from "../../src/lib/ai/brief";
 import { costOf, models, replicateCost, TTS_USD_PER_MINUTE } from "../../src/lib/ai/models";
 import {
   BEDTIME_SCHEMA,
+  castInShot,
   bedtimePrompt,
   creditsOf,
   keyframePrompt,
@@ -686,7 +687,11 @@ async function runKeyframe(job: OrderJob, order: OrderRow) {
   const sh = shot as ShotRow;
   if (sh.keyframe_path) return; // kept from an earlier version or done before a restart
   const answers = await answersOf(order.draft_id);
-  const { refs, paths } = await characterRefs(order.draft_id, answers, sh.characters);
+  const cast = castOf(answers).map((c) => ({
+    key: c.person,
+    name: displayName(answers, c.person),
+  }));
+  const { refs, paths } = await characterRefs(order.draft_id, answers, castInShot(sh, cast));
   const m = M();
   const prompt = keyframePrompt(sh, refs);
   let call: Call<Uint8Array>;

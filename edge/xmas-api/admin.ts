@@ -105,11 +105,41 @@ export async function adminRerun(jobId: unknown) {
   if (typeof jobId !== "string") throw new HttpError(400, "bad_request", "jobId required");
   const { data: j } = await db
     .from("xmas_jobs")
-    .select("id, order_id, step")
+    .select("id, order_id, step, subject")
     .eq("id", jobId)
     .maybeSingle();
   if (!j?.order_id) throw new HttpError(404, "not_found", "Order job not found");
   await resetJob(j.id);
+  // A shot's still or clip is kept once made, so clear it to make it again. A new still
+  // means a new clip too.
+  const shot = /^v(\d+):(\d+)$/.exec(j.subject ?? "");
+  if (shot && (j.step === "keyframes" || j.step === "animate")) {
+    const { data: sc } = await db
+      .from("xmas_scripts")
+      .select("id")
+      .eq("order_id", j.order_id)
+      .eq("version", Number(shot[1]))
+      .maybeSingle();
+    if (sc) {
+      await db
+        .from("xmas_shots")
+        .update(
+          j.step === "keyframes" ? { keyframe_path: null, clip_path: null } : { clip_path: null },
+        )
+        .eq("script_id", sc.id)
+        .eq("idx", Number(shot[2]));
+      if (j.step === "keyframes") {
+        const { data: anim } = await db
+          .from("xmas_jobs")
+          .select("id, status")
+          .eq("order_id", j.order_id)
+          .eq("step", "animate")
+          .eq("subject", j.subject)
+          .maybeSingle();
+        if (anim && anim.status !== "queued") await resetJob(anim.id);
+      }
+    }
+  }
   // A rerun after delivery re-renders: the order goes back to animating.
   if (j.step !== "script")
     await db
@@ -232,4 +262,34 @@ export async function sample() {
     signed("samples/sample-poster.webp", 6 * 3600),
   ]);
   return { video, videoHd, poster };
+}
+
+async function listAll(prefix: string): Promise<string[]> {
+  const out: string[] = [];
+  const { data } = await db.storage.from(MEDIA).list(prefix, { limit: 1000 });
+  for (const e of data ?? []) {
+    const path = `${prefix}/${e.name}`;
+    if (e.id) out.push(path);
+    else out.push(...(await listAll(path)));
+  }
+  return out;
+}
+
+/** Every generated file of an order (preview and production), as 1-hour signed links. */
+export async function adminExport(orderId: unknown) {
+  if (typeof orderId !== "string") throw new HttpError(400, "bad_request", "id required");
+  const { data: o } = await db
+    .from("xmas_orders")
+    .select("id, draft_id")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (!o) throw new HttpError(404, "not_found", "No such order");
+  const paths = [...(await listAll(o.draft_id)), ...(await listAll(`orders/${o.id}`))];
+  const files: { path: string; url: string }[] = [];
+  for (let i = 0; i < paths.length; i += 100) {
+    const { data } = await db.storage.from(MEDIA).createSignedUrls(paths.slice(i, i + 100), 3600);
+    for (const s of data ?? [])
+      if (s.signedUrl && s.path) files.push({ path: s.path, url: s.signedUrl });
+  }
+  return { files };
 }

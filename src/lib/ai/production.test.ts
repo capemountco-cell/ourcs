@@ -1,4 +1,4 @@
-import { normalizeScript, shotsFor, type ScriptShot } from "./production";
+import { castInShot, normalizeScript, shotsFor, type ScriptShot } from "./production";
 
 const shot = (chapter: number, i: number, characters = ["me", "partner"]): ScriptShot => ({
   chapter,
@@ -48,5 +48,24 @@ describe("normalizeScript", () => {
 
   it("knows the shot count per length", () => {
     expect([shotsFor("90s"), shotsFor("120s"), shotsFor("180s")]).toEqual([15, 20, 30]);
+  });
+});
+
+describe("castInShot", () => {
+  const cast = [
+    { key: "me", name: "Jess" },
+    { key: "partner", name: "Matt" },
+    { key: "dog", name: "Butter" },
+  ];
+  it("adds people the action names", () => {
+    expect(
+      castInShot({ characters: ["partner"], action: "Matt turns and smiles toward Jess." }, cast),
+    ).toEqual(["partner", "me"]);
+  });
+  it("matches whole names only and keeps listed ones", () => {
+    expect(
+      castInShot({ characters: ["dog"], action: "Matthew spreads butterscotch." }, cast),
+    ).toEqual(["dog"]);
+    expect(castInShot({ characters: [], action: "Butter's tail wags." }, cast)).toEqual(["dog"]);
   });
 });

@@ -345,3 +345,27 @@ export function creditsOf(answers: Answers) {
     title: posterTitle(answers),
   };
 }
+
+/**
+ * Who must be drawn in a shot: the script's list, plus anyone the action names. The model
+ * sometimes names a person in the action but leaves them off the list, and the image model
+ * then invents a stranger for them.
+ */
+export function castInShot(
+  shot: Pick<ScriptShot, "characters" | "action">,
+  cast: { key: string; name: string }[],
+): string[] {
+  const named = cast
+    .filter(({ name }) => {
+      const n = name.trim();
+      if (!n) return false;
+      const re = new RegExp(
+        `(^|[^\\p{L}])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\p{L}]|$)`,
+        "iu",
+      );
+      return re.test(shot.action);
+    })
+    .map((c) => c.key);
+  const known = new Set(cast.map((c) => c.key));
+  return [...new Set([...shot.characters.filter((k) => known.has(k)), ...named])];
+}

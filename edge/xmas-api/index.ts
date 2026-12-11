@@ -27,6 +27,7 @@ import type { Answers } from "../../src/lib/funnel/types";
 import { db, env, HttpError, MODE, UPLOADS } from "./db";
 import { afterCharacter, createJobs, createPosterJob, pump, realStatus, requeue } from "./jobs";
 import {
+  adminExport,
   adminModerate,
   adminOrder,
   adminOrders,
@@ -751,6 +752,10 @@ const ROUTES: Record<string, Handler> = {
   "POST /admin/rerun": async (req, body) => {
     requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
     return adminRerun(body?.jobId);
+  },
+  "GET /admin/export": async (req) => {
+    requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
+    return adminExport(new URL(req.url).searchParams.get("id"));
   },
   "GET /admin/reviews": async (req) => {
     requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
