@@ -14,14 +14,22 @@ import {
   type CastMember,
 } from "./brief";
 
-/** Every shot is this long; the script is sized to it (90s = 15 shots). */
+/** Shot lengths the animation model can make (it takes 2 to 12 s; we use 2 to 10). */
+export const MIN_SHOT = 2;
+export const MAX_SHOT = 10;
+/** Legacy fixed length, still used for old scripts without per-shot durations. */
 export const SHOT_SECONDS = 6;
+/** The title card before the first shot (worker/plan.ts TITLE_SECONDS). */
+export const TITLE_SECONDS = 6;
 
 export const SCENE_STYLE =
-  "Stylised 3D animated family-feature-film look, the same style as the character references: " +
-  "soft global illumination, warm cosy Christmas colour (deep evergreen, navy night skies, " +
-  "warm cream lights, touches of gold and red), gentle depth of field. Wide 16:9 cinematic " +
-  "frame. No text, letters, captions, signs, logos or watermarks anywhere.";
+  "Premium feature-film 3D animation, the same style as the character references: appealing, " +
+  "expressive characters with believable skin, hair and fabric detail; volumetric, motivated " +
+  "light with soft global illumination and a warm rim light; rich Christmas palette (deep " +
+  "evergreen, navy night skies, warm cream and amber lights, touches of gold and red); " +
+  "cinematic composition with clear foreground, midground and background depth and a shallow " +
+  "depth of field. Wide 16:9 movie frame. No text, letters, captions, signs, logos or " +
+  "watermarks anywhere.";
 
 export type StoryChapter = { title: string; quote: string; beat: string };
 
@@ -29,17 +37,27 @@ export type ScriptShot = {
   chapter: number;
   characters: string[];
   setting: string;
+  /** Shot size, lens and one camera move. */
   camera: string;
+  lighting?: string;
   action: string;
+  /** Faces and body language: the acting. */
+  performance?: string;
+  /** Seconds on screen, MIN_SHOT..MAX_SHOT. */
+  duration?: number;
+  /** May be empty: the music carries the shot. */
   narration: string;
+  /** 1 calm .. 5 peak; shapes the score. */
+  energy?: number;
 };
 export type Script = { chapters: { title: string }[]; shots: ScriptShot[] };
 
-export function shotsFor(length: Length): number {
-  return LENGTHS.find((l) => l.id === length)?.shots ?? 15;
+/** Seconds of story (shots only) per movie length: 90, 120 or 180. */
+export function storySecondsFor(length: Length): number {
+  return (LENGTHS.find((l) => l.id === length)?.shots ?? 15) * SHOT_SECONDS;
 }
 
-/** Strict JSON schema for the script; the shot count is enforced after the call. */
+/** Strict JSON schema for the script; durations and the total are enforced after the call. */
 export function scriptSchema(cast: string[]) {
   return {
     type: "object",
@@ -61,23 +79,61 @@ export function scriptSchema(cast: string[]) {
         items: {
           type: "object",
           additionalProperties: false,
-          required: ["chapter", "characters", "setting", "camera", "action", "narration"],
+          required: [
+            "chapter",
+            "duration",
+            "characters",
+            "setting",
+            "camera",
+            "lighting",
+            "action",
+            "performance",
+            "narration",
+            "energy",
+          ],
           properties: {
             chapter: { type: "integer", description: "1 to 5" },
+            duration: {
+              type: "integer",
+              description: `Seconds on screen, ${MIN_SHOT} to ${MAX_SHOT}.`,
+            },
             characters: {
               type: "array",
               description: "Cast keys visible in the shot (may be empty for an establishing shot).",
               items: { type: "string", enum: cast },
             },
-            setting: { type: "string", description: "Where, time of day, weather; one sentence." },
-            camera: { type: "string", description: "Shot size and camera move, a few words." },
+            setting: {
+              type: "string",
+              description: "Where, time of day, weather, and the specific props; one sentence.",
+            },
+            camera: {
+              type: "string",
+              description:
+                "Shot size and lens, then ONE purposeful camera move, e.g. 'Close-up, 85mm, slow push in' or 'Extreme wide, crane up and over the rooftops'.",
+            },
+            lighting: {
+              type: "string",
+              description:
+                "Motivated light and mood, e.g. 'warm firelight from the left, cool blue moonlight through the window, glowing string lights bokeh'.",
+            },
             action: {
               type: "string",
-              description: "What visibly happens in the shot; simple, animatable motion.",
+              description:
+                "What visibly happens in the shot: one clear, continuous, animatable action.",
+            },
+            performance: {
+              type: "string",
+              description:
+                "The acting: each visible character's expression and body language, specific and readable.",
             },
             narration: {
               type: "string",
-              description: `Narrator line for this ${SHOT_SECONDS}-second shot, 9 to 14 words.`,
+              description:
+                "Narrator line, or an empty string when the music carries the shot. At most 2.4 words per second of the shot.",
+            },
+            energy: {
+              type: "integer",
+              description: "Musical energy of the moment, 1 (hushed) to 5 (peak).",
             },
           },
         },
@@ -93,14 +149,35 @@ function castLines(answers: Answers, cast: CastMember[]) {
   );
 }
 
-const SCRIPT_RULES = (n: number) =>
+const SCRIPT_RULES = (seconds: number) =>
   [
-    `Write exactly ${n} shots of ${SHOT_SECONDS} seconds each, spread over 5 chapters ` +
-      `(roughly ${Math.round(n / 5)} shots per chapter), in story order.`,
-    "Each shot is one simple, continuous moment an animator can make from a single still: one " +
-      "setting, one clear action, gentle camera. No cuts inside a shot, no text on screen.",
-    "Narration is a warm storyteller voice, past tense, 9 to 14 words per shot so it fits " +
-      `${SHOT_SECONDS} seconds. Use the names. Chapter 5 ends on Christmas with the feeling asked for.`,
+    `The shots add up to ${seconds} seconds (within 4 seconds), spread over 5 chapters in story ` +
+      `order. Each shot is ${MIN_SHOT} to ${MAX_SHOT} seconds; most are 3 to 6.`,
+    "Cut it like a great animated-movie trailer, not a slideshow:",
+    "- Chapter 1 opens on a hook: a striking first image (a sweeping establishing shot or an " +
+      "intimate close-up) that makes you lean in.",
+    "- Vary the rhythm: quick 2 to 3 second montage runs where life rushes by, against one or " +
+      "two long, held emotional beats of 7 to 10 seconds.",
+    "- Vary the shot sizes: never the same size twice in a row. Mix establishing wides, " +
+      "mediums, close-ups on faces and inserts of meaningful objects.",
+    "- Build: rising energy through chapters 2 to 4, a turn, the climax in chapter 5, then one " +
+      "warm, held final moment at Christmas with the feeling asked for.",
+    "- Every shot has one purposeful camera move (push in, pull back, crane up, track along, " +
+      "orbit, follow) and motivated, specific lighting (firelight, string lights, golden hour, " +
+      "moonlight on snow, cold blue dusk with warm windows).",
+    "- Acting carries it: give each visible character a specific, readable expression and " +
+      "gesture. Faces show the emotion.",
+    "Each shot is one continuous moment an animator can make from a single still: one setting, " +
+      "one clear action. No cuts inside a shot, no text on screen.",
+    "Narration is a warm storyteller voice, past tense, and uses the names. Put it on about half " +
+      "the shots: always the first and the last, and the emotional beats. Leave it empty on " +
+      "montage shots and payoffs where the music should carry the moment. At most 2.4 words per " +
+      "second of the shot.",
+    "This is the whole value of the gift: every chapter must show specific details from the " +
+      "customer's answers on screen (their places, rituals, inside jokes, nicknames, pets, " +
+      "objects), not generic Christmas scenes.",
+    "Energy 1 to 5 per shot shapes the score: hushed opening, building, peak at the climax, " +
+      "warm resolve.",
     "Only use the cast keys given. Keep it family-friendly and true to the customer's answers; " +
       "never invent sensitive facts about real people.",
   ].join("\n");
@@ -112,9 +189,10 @@ export function scriptPrompt(o: {
   letter: boolean;
 }) {
   const cast = castOf(o.answers);
-  const n = shotsFor(o.length);
+  const seconds = storySecondsFor(o.length);
   const instructions =
-    "You are the screenwriter of a short personalised animated Christmas movie. " + SCRIPT_RULES(n);
+    "You are the screenwriter and director of a short personalised animated Christmas movie. " +
+    SCRIPT_RULES(seconds);
   const input = [
     `Title: "${posterTitle(o.answers)}". ${who(o.answers)}`,
     "",
@@ -133,7 +211,39 @@ export function scriptPrompt(o: {
     ...storyBrief(o.answers).map((l) => `- ${l}`),
     o.letter ? "\nA personal letter is read after the last chapter, so end gently." : "",
   ].join("\n");
-  return { instructions, input, schema: scriptSchema(cast.map((c) => c.person)), shots: n };
+  return { instructions, input, schema: scriptSchema(cast.map((c) => c.person)), seconds };
+}
+
+/**
+ * The director's pass: a second read of the draft that sharpens it into a trailer-quality
+ * shot list (rhythm, shot variety, camera, light, acting, fewer and better lines).
+ */
+export function directorPrompt(o: { answers: Answers; length: Length; draft: Script }) {
+  const cast = castOf(o.answers);
+  const seconds = storySecondsFor(o.length);
+  const instructions =
+    "You are the director of a feature animation studio, giving a screenwriter's draft its " +
+    "final pass before it goes to the animators. Keep the story, the chapters and every " +
+    "personal detail from the answers, but make it play like a trailer people watch twice. " +
+    "Check every rule below and fix what breaks it: re-cut the rhythm (split slow shots into " +
+    "quick montage runs, hold the one or two big emotional moments longer), vary shot sizes, " +
+    "make every camera move purposeful and every light motivated, make the acting specific " +
+    "(a raised eyebrow, a squeeze of the hand, a laugh that bends them over), cut weak or " +
+    "explaining narration and let the music carry those shots, and make the first and last " +
+    "images unforgettable. Return the complete improved script.\n" +
+    SCRIPT_RULES(seconds);
+  const input = [
+    `Title: "${posterTitle(o.answers)}". ${who(o.answers)}`,
+    "Cast (key = name: description):",
+    ...castLines(o.answers, cast),
+    "",
+    "The customer's answers:",
+    ...storyBrief(o.answers).map((l) => `- ${l}`),
+    "",
+    "Draft script (JSON):",
+    JSON.stringify(o.draft),
+  ].join("\n");
+  return { instructions, input, schema: scriptSchema(cast.map((c) => c.person)), seconds };
 }
 
 /** Revision: rewrite only the chapters with a change request, keep the rest word for word. */
@@ -144,7 +254,7 @@ export function revisionPrompt(o: {
   requests: Record<number, string>;
 }) {
   const cast = castOf(o.answers);
-  const n = shotsFor(o.length);
+  const seconds = storySecondsFor(o.length);
   const asks = Object.entries(o.requests)
     .filter(([, t]) => t.trim())
     .map(([ch, t]) => `- Chapter ${ch}: ${t.trim()}`);
@@ -152,7 +262,7 @@ export function revisionPrompt(o: {
     "You revise the script of a short personalised animated Christmas movie. Apply the " +
     "customer's change requests to their chapters. Copy every other chapter's title and shots " +
     "exactly as they are. " +
-    SCRIPT_RULES(n);
+    SCRIPT_RULES(seconds);
   const input = [
     `Title: "${posterTitle(o.answers)}".`,
     "Cast (key = name: description):",
@@ -164,31 +274,65 @@ export function revisionPrompt(o: {
     "Current script (JSON):",
     JSON.stringify(o.previous),
   ].join("\n");
-  return { instructions, input, schema: scriptSchema(cast.map((c) => c.person)), shots: n };
+  return { instructions, input, schema: scriptSchema(cast.map((c) => c.person)), seconds };
 }
 
-/** Make the model's script fit: exactly n shots, chapters 1..5, known cast only. */
-export function normalizeScript(s: Script, n: number, cast: string[]): Script {
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
+
+/**
+ * Make the model's script fit: chapters 1..5, known cast only, whole-second durations in
+ * range and long enough for their line, and a total within a few seconds of `seconds`.
+ */
+export function normalizeScript(s: Script, seconds: number, cast: string[]): Script {
   const known = new Set(cast);
-  let shots = s.shots
-    .filter((x) => x.narration?.trim() && x.action?.trim())
-    .map((x) => ({
-      ...x,
-      chapter: Math.min(5, Math.max(1, Math.round(x.chapter))),
-      characters: [...new Set(x.characters.filter((c) => known.has(c)))],
-      narration: x.narration.trim(),
-    }))
+  let shots: (ScriptShot & { duration: number })[] = s.shots
+    .filter((x) => x.action?.trim())
+    .map((x) => {
+      const narration = (x.narration ?? "").trim();
+      // A line needs about 1 s per 2.4 words plus a beat either side.
+      const need = narration ? Math.ceil(words(narration) / 2.4 + 1) : MIN_SHOT;
+      return {
+        ...x,
+        chapter: clamp(Math.round(x.chapter), 1, 5),
+        characters: [...new Set(x.characters.filter((c) => known.has(c)))],
+        narration,
+        lighting: (x.lighting ?? "").trim(),
+        performance: (x.performance ?? "").trim(),
+        energy: clamp(Math.round(x.energy ?? 3), 1, 5),
+        duration: clamp(Math.max(Math.round(x.duration ?? SHOT_SECONDS), need), MIN_SHOT, MAX_SHOT),
+      };
+    })
     .sort((a, b) => a.chapter - b.chapter);
-  if (shots.length > n) {
-    // Drop from the longest chapters first, never emptying one.
-    while (shots.length > n) {
-      const counts = [1, 2, 3, 4, 5].map((c) => shots.filter((x) => x.chapter === c).length);
-      const ch = counts.indexOf(Math.max(...counts)) + 1;
-      const idx = shots.map((x) => x.chapter).lastIndexOf(ch);
-      shots = shots.filter((_, i) => i !== idx);
+  if (shots.length < 5) throw new Error(`script has only ${shots.length} shots`);
+  const total = () => shots.reduce((t, x) => t + x.duration, 0);
+  const minFor = (x: ScriptShot) =>
+    x.narration ? clamp(Math.ceil(words(x.narration) / 2.4 + 1), MIN_SHOT, MAX_SHOT) : MIN_SHOT;
+  // Too long: shorten the longest shots that have room, then drop from the fullest chapter.
+  while (total() > seconds + 4) {
+    const room = shots
+      .map((x, i) => ({ i, slack: x.duration - Math.max(minFor(x), 3) }))
+      .filter((r) => r.slack > 0)
+      .sort((a, b) => shots[b.i]!.duration - shots[a.i]!.duration)[0];
+    if (room) {
+      shots[room.i]!.duration--;
+      continue;
     }
+    const counts = [1, 2, 3, 4, 5].map((c) => shots.filter((x) => x.chapter === c).length);
+    const ch = counts.indexOf(Math.max(...counts)) + 1;
+    const idx = shots.map((x) => x.chapter).lastIndexOf(ch);
+    shots = shots.filter((_, i) => i !== idx);
   }
-  if (shots.length < n * 0.8) throw new Error(`script has ${shots.length} of ${n} shots`);
+  // Too short: lengthen the calmest shots, a second at a time, up to 8 s.
+  while (total() < seconds - 4) {
+    const pick = shots
+      .map((x, i) => ({ i, x }))
+      .filter(({ x }) => x.duration < 8)
+      .sort((a, b) => a.x.energy! - b.x.energy! || a.x.duration - b.x.duration)[0];
+    if (!pick) break;
+    shots[pick.i]!.duration++;
+  }
+  if (total() < seconds * 0.75) throw new Error(`script runs ${total()} of ${seconds} seconds`);
   const chapters = [1, 2, 3, 4, 5].map((i) => ({
     title: s.chapters[i - 1]?.title?.trim() || `Chapter ${i}`,
   }));
@@ -214,19 +358,33 @@ export function keyframePrompt(shot: ScriptShot, refs: RefMember[]) {
         .join("; ")}. Keep each character exactly as in their reference (face, hair, outfit, ` +
       `species, markings). No other people or animals.`
     : "No characters in this establishing shot.";
-  return (
-    `A frame from an animated Christmas movie. Setting: ${shot.setting} ` +
-    `Camera: ${shot.camera}. Moment: ${shot.action} ${list} ${SCENE_STYLE}`
-  );
+  return [
+    "A single frame from a feature-length animated Christmas movie, as if paused mid-scene.",
+    `Shot: ${shot.camera}.`,
+    `Setting: ${shot.setting}`,
+    shot.lighting ? `Lighting: ${shot.lighting}.` : "",
+    `Moment: ${shot.action}`,
+    shot.performance ? `Acting: ${shot.performance}` : "",
+    list,
+    SCENE_STYLE,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
-/** Motion prompt for the image-to-video model. */
+/** Motion prompt for the image-to-video model: the camera move, then the acting. */
 export function motionPrompt(shot: ScriptShot) {
-  return (
-    `${shot.action} Camera: ${shot.camera}. Smooth, gentle, natural motion; characters keep ` +
-    `their exact look; stylised 3D animated family film; soft falling snow where outdoors. ` +
-    `No text, no new characters, no sudden cuts.`
-  );
+  return [
+    `Camera: ${shot.camera}, smooth and deliberate like a film camera.`,
+    shot.action,
+    shot.performance ? `Acting: ${shot.performance}` : "",
+    "Characters move with expressive, weighty, believable animation and keep their exact look.",
+    "Premium 3D animated feature film; living background (drifting snow outdoors, flickering " +
+      "fire, twinkling lights, breath in cold air).",
+    "No text, no new characters, no cuts.",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export const NEGATIVE_MOTION =
@@ -242,7 +400,37 @@ export function heroPrompt(scene: string, refs: RefMember[]) {
   );
 }
 
-export function musicPrompt(answers: Answers, tone: string | undefined) {
+/** One chapter of the score's road map: when it plays and how big it is. */
+export type ScoreSection = { from: number; to: number; energy: number; peak: number };
+
+/** Score road map from the shots: title, then each chapter with its energy. */
+export function scoreSections(
+  shots: { chapter: number; duration: number; energy: number }[],
+): ScoreSection[] {
+  const out: ScoreSection[] = [{ from: 0, to: TITLE_SECONDS, energy: 1, peak: 1 }];
+  let t = TITLE_SECONDS;
+  for (const c of [1, 2, 3, 4, 5]) {
+    const mine = shots.filter((s) => s.chapter === c);
+    if (!mine.length) continue;
+    const len = mine.reduce((a, s) => a + s.duration, 0);
+    const energy = mine.reduce((a, s) => a + s.energy * s.duration, 0) / len;
+    out.push({ from: t, to: t + len, energy, peak: Math.max(...mine.map((s) => s.energy)) });
+    t += len;
+  }
+  return out;
+}
+
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+const FEEL = [
+  "",
+  "hushed and intimate",
+  "gentle and warm",
+  "flowing and hopeful",
+  "swelling",
+  "soaring, full orchestra",
+];
+
+export function musicPrompt(answers: Answers, tone: string | undefined, sections?: ScoreSection[]) {
   const feel =
     tone === "funny"
       ? "playful and bouncy with comic pizzicato moments"
@@ -251,12 +439,24 @@ export function musicPrompt(answers: Answers, tone: string | undefined) {
         : tone === "romantic"
           ? "romantic and tender"
           : "heartwarming and magical";
+  const map = sections?.length
+    ? " Structure, like a movie trailer score: " +
+      sections
+        .map((s, i) =>
+          i === 0
+            ? `${mmss(s.from)}-${mmss(s.to)} a quiet opening with celesta and sleigh bells`
+            : `${mmss(s.from)}-${mmss(s.to)} ${FEEL[Math.round(s.energy)]}${s.peak >= 5 ? ", reaching its biggest peak" : ""}`,
+        )
+        .join("; ") +
+      "; then a warm, full resolution that settles softly."
+    : " Opens softly with celesta and sleigh bells, builds through warm strings and piano, " +
+      "a lift in the middle, and ends warm and full at Christmas.";
   return (
-    `Original orchestral Christmas film score for a short animated family movie, ${feel}. ` +
-    "Opens softly with celesta and sleigh bells, builds through warm strings and piano, " +
-    "a lift in the middle, and ends warm and full at Christmas. Instrumental only, no vocals, " +
-    `no well-known melodies. ${branchOf(answers) === "partner" ? "" : "Child-friendly."}`.trim()
-  );
+    `Original orchestral Christmas film score for a short animated family movie, ${feel}, at a ` +
+    `steady 120 BPM (half-time feel in the quiet passages) with a clear pulse.${map} ` +
+    "Instrumental only, no vocals, no well-known melodies. " +
+    `${branchOf(answers) === "partner" ? "" : "Child-friendly."}`
+  ).trim();
 }
 
 export const SONG_SCHEMA = {
@@ -352,7 +552,7 @@ export function creditsOf(answers: Answers) {
  * then invents a stranger for them.
  */
 export function castInShot(
-  shot: Pick<ScriptShot, "characters" | "action">,
+  shot: Pick<ScriptShot, "characters" | "action" | "performance">,
   cast: { key: string; name: string }[],
 ): string[] {
   const named = cast
@@ -363,7 +563,7 @@ export function castInShot(
         `(^|[^\\p{L}])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\p{L}]|$)`,
         "iu",
       );
-      return re.test(shot.action);
+      return re.test(`${shot.action} ${shot.performance ?? ""}`);
     })
     .map((c) => c.key);
   const known = new Set(cast.map((c) => c.key));
