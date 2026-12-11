@@ -343,3 +343,12 @@ $$);
 -- (Management API, storage config fileSizeLimit = 1073741824). Only the
 -- xmas-media bucket gets an explicit cap; other apps' buckets are untouched.
 update storage.buckets set file_size_limit = 1073741824 where id = 'xmas-media';
+
+-- migration xmas_shot_direction (2026-12-11)
+-- Per-shot direction from the director's pass: motivated lighting, the characters'
+-- acting, and the shot's energy (1 calm .. 5 peak), which shapes the score.
+-- duration_s now varies per shot (2 to 10 s) instead of a fixed 6 s.
+alter table public.xmas_shots
+  add column if not exists lighting text not null default '',
+  add column if not exists performance text not null default '',
+  add column if not exists energy smallint not null default 3 check (energy between 1 and 5);

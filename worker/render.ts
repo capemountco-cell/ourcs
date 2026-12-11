@@ -14,6 +14,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pictureBook, stockingCard } from "./documents";
+import { type BeatGrid, beatGrid } from "./beats";
 import { FADE, plan, type Plan, type Segment, spread, videoKbps, wrap } from "./plan";
 
 const API =
@@ -42,6 +43,7 @@ export type Manifest = {
     idx: number;
     chapter: number;
     duration: number;
+    energy?: number;
     narration: string;
     clip: string | null;
     audio: string | null;
@@ -165,6 +167,7 @@ const fades = (seconds: number, fadeIn: boolean, fadeOut: boolean) =>
 
 // Fill 16:9 from any shape. Clips come back 4:3 and stills 3:2, so the crop keeps more of
 // the top than the bottom: heads matter, floors don't.
+// Clips are now 16:9 (keyframes are drawn 16:9); older 4:3 clips and stills still fit.
 const COVER =
   `scale=${W}:${H}:force_original_aspect_ratio=increase,` +
   `crop=${W}:${H}:(in_w-${W})/2:(in_h-${H})*0.3,setsar=1`;
@@ -257,10 +260,18 @@ async function planFor(m: Manifest, local: Local): Promise<Plan> {
         chapter: s.chapter,
         clipSeconds: l.clip ? await seconds(l.clip) : null,
         narrationSeconds: l.audio ? await seconds(l.audio) : null,
+        plannedSeconds: s.duration,
       };
     }),
   );
+  const beats = local.score ? await scoreBeats(local.score).catch(() => null) : null;
+  console.log(
+    beats
+      ? `  beats: ${beats.bpm.toFixed(1)} BPM from ${beats.offset.toFixed(2)}s (confidence ${beats.confidence.toFixed(2)})`
+      : "  beats: none found, cuts stay where the shots end",
+  );
   return plan({
+    beats,
     shots,
     shotSeconds: m.shots[0]?.duration ?? 6,
     letter: m.letter
@@ -271,6 +282,17 @@ async function planFor(m: Manifest, local: Local): Promise<Plan> {
       : null,
     songSeconds: local.song ? await seconds(local.song) : null,
   });
+}
+
+/** Decode the score to mono and find its beat grid. */
+async function scoreBeats(file: string): Promise<BeatGrid | null> {
+  const p = Bun.spawn(
+    ["ffmpeg", "-v", "error", "-i", file, "-ac", "1", "-ar", "22050", "-f", "f32le", "-"],
+    { stdout: "pipe", stderr: "ignore" },
+  );
+  const buf = await new Response(p.stdout).arrayBuffer();
+  if ((await p.exited) !== 0) return null;
+  return beatGrid(new Float32Array(buf), 22050);
 }
 
 async function titleSegment(m: Manifest, local: Local, seg: Segment, dir: string, out: string) {
@@ -295,6 +317,20 @@ async function titleSegment(m: Manifest, local: Local, seg: Segment, dir: string
         y: "h*0.68+130",
         in: 1.4,
         out: d - 0.3,
+      }),
+    );
+  const from = m.credits.from.trim();
+  if (from)
+    texts.unshift(
+      await drawtext(dir, {
+        text: `${from} ${/ & | and /.test(from) ? "present" : "presents"}`,
+        font: FONT_ITALIC,
+        size: 36,
+        x: "(w-text_w)/2",
+        y: "h*0.68-70",
+        in: 0.3,
+        out: d - 0.3,
+        color: "0xF4C873",
       }),
     );
   const shade = `drawbox=x=0:y=ih*0.55:w=iw:h=ih*0.45:color=black@0.42:t=fill`;

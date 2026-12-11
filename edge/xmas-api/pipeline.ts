@@ -14,6 +14,7 @@ import {
   castInShot,
   bedtimePrompt,
   creditsOf,
+  directorPrompt,
   keyframePrompt,
   motionPrompt,
   musicPrompt,
@@ -22,9 +23,12 @@ import {
   NEGATIVE_MOTION,
   normalizeScript,
   revisionPrompt,
+  scoreSections,
   type Script,
   type ScriptShot,
   scriptPrompt,
+  MAX_SHOT,
+  MIN_SHOT,
   SHOT_SECONDS,
   SONG_SCHEMA,
   songPrompt,
@@ -147,12 +151,19 @@ type ShotRow = {
   camera: string;
   action: string;
   narration: string;
+  lighting: string;
+  performance: string;
+  energy: number;
   keyframe_path: string | null;
   clip_path: string | null;
   narration_path: string | null;
 };
 const SHOT_COLS =
-  "id, idx, chapter, duration_s, characters, setting, camera, action, narration, keyframe_path, clip_path, narration_path";
+  "id, idx, chapter, duration_s, characters, setting, camera, lighting, action, performance, narration, energy, keyframe_path, clip_path, narration_path";
+
+/** Whole seconds the animation model is asked for. */
+const clipSeconds = (sh: { duration_s: number | string }) =>
+  Math.min(MAX_SHOT, Math.max(MIN_SHOT, Math.round(Number(sh.duration_s) || SHOT_SECONDS)));
 
 export async function latestScript(orderId: string): Promise<ScriptRow | null> {
   const { data } = await db
@@ -278,6 +289,28 @@ export async function startOrder(orderId: string) {
   await pumpOrder(order.id);
 }
 
+/**
+ * Admin: make a finished order's movie again from a fresh script (new pipeline, same
+ * characters and answers). The order goes back to script review; the files are replaced
+ * when the new render is delivered.
+ */
+export async function remakeOrder(orderId: string) {
+  const order = await loadOrder(orderId);
+  if (!["delivered", "review_script"].includes(order.status))
+    throw new HttpError(409, "busy", `Order is ${order.status}.`);
+  const script = await latestScript(order.id);
+  const version = (script?.version ?? 0) + 1;
+  // Clear the old production jobs (costs keep their rows); script jobs stay as history.
+  await db.from("xmas_jobs").delete().eq("order_id", order.id).neq("step", "script");
+  await db
+    .from("xmas_orders")
+    .update({ status: "writing_script", script_approved_at: null, delivered_at: null })
+    .eq("id", order.id);
+  await addJobs(order, [{ step: "script", subject: `v${version}` }]);
+  EdgeRuntime.waitUntil(pumpOrder(order.id));
+  return { orderId: order.id, version };
+}
+
 /** Customer asks for changes. Max two rounds; a new script version is written. */
 export async function requestRevision(order: OrderRow, requests: Record<string, string>) {
   if (order.status !== "review_script")
@@ -333,7 +366,9 @@ export async function approveScript(order: OrderRow, letter: string | null) {
   const rows: { step: Step; subject: string }[] = [
     ...shots.map((s) => ({ step: "keyframes" as const, subject: `v${v}:${s.idx}` })),
     ...shots.map((s) => ({ step: "animate" as const, subject: `v${v}:${s.idx}` })),
-    ...shots.map((s) => ({ step: "narration" as const, subject: `v${v}:${s.idx}` })),
+    ...shots
+      .filter((s) => s.narration.trim())
+      .map((s) => ({ step: "narration" as const, subject: `v${v}:${s.idx}` })),
     { step: "music", subject: "" },
     { step: "assemble", subject: "" },
   ];
@@ -566,7 +601,11 @@ async function runScript(job: OrderJob, order: OrderRow) {
   const cast = castOf(answers).map((c) => c.person);
   let prompt;
   let previous: { script: ScriptRow; shots: ShotRow[] } | null = null;
-  if (version === 1) {
+  const prior = version > 1 ? await scriptByVersion(order.id, version - 1) : null;
+  // A revision when the customer asked for changes; otherwise (first script, or an admin
+  // remake) a fresh script with the director's pass.
+  const fresh = !prior || !Object.keys(prior.change_requests ?? {}).length;
+  if (fresh) {
     prompt = scriptPrompt({
       answers,
       length: order.length,
@@ -574,8 +613,7 @@ async function runScript(job: OrderJob, order: OrderRow) {
       letter: order.addons.includes("letter"),
     });
   } else {
-    const prev = await scriptByVersion(order.id, version - 1);
-    if (!prev) throw new Error("previous script missing");
+    const prev = prior!;
     const prevShots = await shotsOf(prev.id);
     previous = { script: prev, shots: prevShots };
     prompt = revisionPrompt({
@@ -588,8 +626,12 @@ async function runScript(job: OrderJob, order: OrderRow) {
           characters: s.characters,
           setting: s.setting,
           camera: s.camera,
+          lighting: s.lighting,
           action: s.action,
+          performance: s.performance,
+          duration: clipSeconds(s),
           narration: s.narration,
+          energy: s.energy,
         })),
       },
       requests: Object.fromEntries(
@@ -605,7 +647,30 @@ async function runScript(job: OrderJob, order: OrderRow) {
     schema: prompt.schema,
   });
   await openaiCost(job, call);
-  const script = normalizeScript(call.value, prompt.shots, cast);
+  let draft = call.value;
+  if (fresh) {
+    // The director's pass; the writer's draft stands if it fails.
+    try {
+      const d = directorPrompt({
+        answers,
+        length: order.length,
+        draft: normalizeScript(draft, prompt.seconds, cast),
+      });
+      const cut = await structured<Script>({
+        model: M().text,
+        instructions: d.instructions,
+        input: d.input,
+        name: "movie_script",
+        schema: d.schema,
+      });
+      await openaiCost(job, cut);
+      normalizeScript(cut.value, prompt.seconds, cast); // throws if unusable
+      draft = cut.value;
+    } catch (e) {
+      console.warn(`director pass skipped for ${order.id}:`, e);
+    }
+  }
+  const script = normalizeScript(draft, prompt.seconds, cast);
 
   // Replace any half-written attempt of this version.
   await db.from("xmas_scripts").delete().eq("order_id", order.id).eq("version", version);
@@ -624,7 +689,8 @@ async function runScript(job: OrderJob, order: OrderRow) {
       old.chapter === s.chapter &&
       !changed.has(s.chapter) &&
       old.action === s.action &&
-      old.setting === s.setting
+      old.setting === s.setting &&
+      old.camera === s.camera
       ? old.keyframe_path
       : null;
   };
@@ -632,12 +698,15 @@ async function runScript(job: OrderJob, order: OrderRow) {
     script_id: row.id,
     idx,
     chapter: s.chapter,
-    duration_s: SHOT_SECONDS,
+    duration_s: s.duration ?? SHOT_SECONDS,
     characters: s.characters,
     setting: s.setting,
     camera: s.camera,
+    lighting: s.lighting ?? "",
     action: s.action,
+    performance: s.performance ?? "",
     narration: s.narration,
+    energy: s.energy ?? 3,
     keyframe_path: keep(s, idx),
   }));
   const { error: e2 } = await db.from("xmas_shots").insert(rows);
@@ -701,14 +770,14 @@ async function runKeyframe(job: OrderJob, order: OrderRow) {
       ? await editImage({
           model: m.image,
           quality: m.keyframeQuality,
-          size: "1536x1024",
+          size: m.keyframeSize,
           prompt,
           images: await Promise.all(paths.map(download)),
         })
       : await generateImage({
           model: m.image,
           quality: m.keyframeQuality,
-          size: "1536x1024",
+          size: m.keyframeSize,
           prompt,
         });
   } catch (e) {
@@ -718,7 +787,7 @@ async function runKeyframe(job: OrderJob, order: OrderRow) {
     call = await generateImage({
       model: m.image,
       quality: m.keyframeQuality,
-      size: "1536x1024",
+      size: m.keyframeSize,
       prompt: `${keyframePrompt({ ...sh }, [])} Characters: ${described}.`,
     });
   }
@@ -756,8 +825,10 @@ async function runNarration(job: OrderJob, order: OrderRow) {
     .eq("script_id", script!.id)
     .eq("idx", s.idx)
     .single();
+  const line = String(data!.narration ?? "").trim();
+  if (!line) return; // the music carries this shot
   const path = `${base(order)}/v${s.version}/narr-${s.idx}.mp3`;
-  await tts(job, data!.narration as string, path);
+  await tts(job, line, path);
   await db.from("xmas_shots").update({ narration_path: path }).eq("id", data!.id);
 }
 
@@ -831,21 +902,29 @@ async function startPrediction(job: OrderJob, order: OrderRow) {
     const image = await signed(sh.keyframe_path, 6 * 3600);
     if (!image) throw new Error("keyframe missing");
     model = m.i2v;
+    const secs = clipSeconds(sh);
     input = model.startsWith("kwaivgi/kling")
       ? {
           start_image: image,
           prompt: motionPrompt(sh),
-          duration: 5,
+          duration: secs > 7 ? 10 : 5,
           negative_prompt: NEGATIVE_MOTION,
         }
-      : { image, prompt: motionPrompt(sh), duration: SHOT_SECONDS, resolution: m.i2vResolution };
+      : { image, prompt: motionPrompt(sh), duration: secs, resolution: m.i2vResolution };
+    output = { seconds: model.startsWith("kwaivgi/kling") ? (secs > 7 ? 10 : 5) : secs };
   } else if (job.step === "music") {
     const answers = await answersOf(order.draft_id);
-    const shots = (await shotsOf((await latestScript(order.id))!.id)).length;
-    const seconds = Math.min(300, shots * SHOT_SECONDS + 40); // title, letter, credits
+    const shots = (await shotsOf((await latestScript(order.id))!.id)).map((s) => ({
+      chapter: s.chapter,
+      duration: Number(s.duration_s),
+      energy: s.energy,
+    }));
+    const sections = scoreSections(shots);
+    const story = sections[sections.length - 1]!.to;
+    const seconds = Math.min(300, Math.ceil(story + 40)); // letter, credits
     model = m.music;
     input = {
-      prompt: musicPrompt(answers, choiceValue(answers, "tone")),
+      prompt: musicPrompt(answers, choiceValue(answers, "tone"), sections),
       music_length_ms: seconds * 1000,
       force_instrumental: true,
       output_format: "mp3_high_quality",
@@ -903,7 +982,7 @@ export async function onPrediction(jobId: string, p: Prediction) {
         .update({ clip_path: path })
         .eq("script_id", script!.id)
         .eq("idx", s.idx);
-      const secs = model.startsWith("kwaivgi/kling") ? 5 : SHOT_SECONDS;
+      const secs = Number(job.output?.["seconds"] ?? SHOT_SECONDS);
       const priced = model.startsWith("bytedance/seedance")
         ? `${model}@${M().i2vResolution}`
         : model;
@@ -1013,6 +1092,7 @@ async function manifest(job: OrderJob, jobs: OrderJob[]) {
         idx: s.idx,
         chapter: s.chapter,
         duration: Number(s.duration_s),
+        energy: s.energy,
         narration: s.narration,
         clip: await signed(s.clip_path, H),
         audio: await signed(s.narration_path, H),

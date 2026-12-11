@@ -1,8 +1,12 @@
 // Timeline of the finished movie, worked out before any ffmpeg runs so it can be tested:
 //   title card → shots (chapter by chapter) → the letter (if bought) → end credits.
 // A shot lasts as long as its clip, or longer when its narration needs the time (the last
-// frame is held). Narration starts a beat after its shot; the score runs under the story
-// and ducks under every line; the song (if bought) plays under the credits.
+// frame is held). With a beat grid from the score, every cut is moved to the nearest beat
+// (trimming the clip a little or holding its last frame a little). Narration starts a beat
+// after its shot; the score runs under the story and ducks under every line; the song (if
+// bought) plays under the credits.
+
+import { type BeatGrid, snap } from "./beats";
 
 export type ShotIn = {
   idx: number;
@@ -11,6 +15,8 @@ export type ShotIn = {
   clipSeconds: number | null;
   /** Seconds of the narration audio, or null. */
   narrationSeconds: number | null;
+  /** Seconds the script asked for (used when the clip is missing). */
+  plannedSeconds?: number;
 };
 
 export type Segment =
@@ -49,6 +55,7 @@ export function plan(o: {
   shotSeconds: number;
   letter: { text: string; audioSeconds: number | null } | null;
   songSeconds: number | null;
+  beats?: BeatGrid | null;
 }): Plan {
   const segments: Segment[] = [];
   let t = 0;
@@ -56,9 +63,12 @@ export function plan(o: {
   t += TITLE_SECONDS;
   const shots = [...o.shots].sort((a, b) => a.idx - b.idx);
   shots.forEach((s, i) => {
-    const base = s.clipSeconds && s.clipSeconds > 1 ? s.clipSeconds : o.shotSeconds;
+    const base =
+      s.clipSeconds && s.clipSeconds > 1 ? s.clipSeconds : (s.plannedSeconds ?? o.shotSeconds);
     const need = s.narrationSeconds ? s.narrationSeconds + NARRATION_LEAD + NARRATION_TAIL : 0;
-    const seconds = round(Math.max(base, need));
+    const want = t + Math.max(base, need);
+    const end = snap(o.beats ?? null, want, t + Math.max(need, 1.5), t + Math.max(base, need));
+    const seconds = round(end - t);
     segments.push({
       kind: "shot",
       idx: s.idx,

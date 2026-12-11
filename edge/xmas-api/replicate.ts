@@ -58,3 +58,13 @@ export function outputUrl(output: unknown): string | null {
     return String((output as { url: unknown }).url);
   return null;
 }
+
+export type ModelInfo = {
+  description?: string;
+  run_count?: number;
+  latest_version?: {
+    openapi_schema?: { components?: { schemas?: { Input?: { properties?: unknown } } } };
+  };
+};
+
+export const getModel = (name: string) => call<ModelInfo>("GET", `/models/${name}`);

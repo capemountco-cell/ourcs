@@ -30,6 +30,7 @@ import {
   adminExport,
   adminStripe,
   adminStripeWebhook,
+  adminReplicateModel,
   adminModerate,
   adminOrder,
   adminOrders,
@@ -55,6 +56,7 @@ import {
   failRender,
   finishRender,
   onPrediction,
+  remakeOrder,
   tick,
   webhookSigOk,
 } from "./pipeline";
@@ -762,6 +764,16 @@ const ROUTES: Record<string, Handler> = {
   "POST /admin/stripe/webhook": async (req) => {
     requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
     return adminStripeWebhook();
+  },
+  "POST /admin/remake": async (req, body) => {
+    requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
+    if (typeof body?.orderId !== "string")
+      throw new HttpError(400, "bad_request", "orderId required");
+    return remakeOrder(body.orderId);
+  },
+  "GET /admin/replicate/model": async (req) => {
+    requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
+    return adminReplicateModel(new URL(req.url).searchParams.get("name"));
   },
   "GET /admin/export": async (req) => {
     requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");

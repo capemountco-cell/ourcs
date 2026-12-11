@@ -7,6 +7,7 @@ import { branchOf, kidsCount } from "../../src/lib/funnel/answers";
 import type { Answers } from "../../src/lib/funnel/types";
 import { db, HttpError, MEDIA } from "./db";
 import { orderJobs, pumpOrder, resetJob, signed, startOrder } from "./pipeline";
+import { getModel } from "./replicate";
 
 export async function adminOrders() {
   const { data: orders } = await db
@@ -387,4 +388,13 @@ export async function adminStripeWebhook() {
     metadata: { app: "xmas" },
   });
   return { id: e.id, secret: e.secret };
+}
+
+/** A Replicate model's input schema and description (read-only, to check options and price). */
+export async function adminReplicateModel(name: unknown) {
+  if (typeof name !== "string" || !/^[\w.-]+\/[\w.-]+$/.test(name))
+    throw new HttpError(400, "bad_request", "name=owner/model required");
+  const m = await getModel(name);
+  const input = m.latest_version?.openapi_schema?.components?.schemas?.Input?.properties ?? {};
+  return { name, description: m.description, runs: m.run_count, input };
 }

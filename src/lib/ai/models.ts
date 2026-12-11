@@ -17,7 +17,12 @@ export function models(env: Env) {
     tts: env("OPENAI_TTS_MODEL") ?? "gpt-4o-mini-tts",
     moderation: env("OPENAI_MODERATION_MODEL") ?? "omni-moderation-latest",
     /** Keyframes (one per shot) and the preview's hero still. */
-    keyframeQuality: (env("OPENAI_KEYFRAME_QUALITY") ?? "medium") as ImageQuality,
+    keyframeQuality: (env("OPENAI_KEYFRAME_QUALITY") ?? "high") as ImageQuality,
+    /**
+     * Keyframes are drawn 16:9 (the model takes any size in multiples of 16), so the
+     * animation model, which keeps its input's shape, returns true 16:9 1080p clips.
+     */
+    keyframeSize: env("OPENAI_KEYFRAME_SIZE") ?? "1920x1088",
     /** Replicate models; input schemas read from the live API on 2026-12-11. */
     i2v: env("REPLICATE_I2V_MODEL") ?? "bytedance/seedance-1-pro-fast",
     i2vResolution: env("REPLICATE_I2V_RESOLUTION") ?? "1080p",
