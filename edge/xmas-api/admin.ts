@@ -32,6 +32,13 @@ export async function adminOrders() {
       .eq("status", "failed")
       .in("draft_id", ids.length ? ids : ["-"]),
   ]);
+  // Jobs parked because a provider is out of credit or rate limiting.
+  const { data: waiting } = await db
+    .from("xmas_jobs")
+    .select("order_id, error")
+    .eq("status", "queued")
+    .not("order_id", "is", null)
+    .or("error.ilike.replicate 402%,error.ilike.replicate 429%,error.ilike.%insufficient_quota%");
   return (orders ?? []).map((o) => ({
     ...o,
     title: posters?.find((p) => p.draft_id === o.draft_id)?.title ?? "",
@@ -42,6 +49,13 @@ export async function adminOrders() {
         .toFixed(2),
     ),
     failedJobs: (failed ?? []).filter((f) => f.order_id === o.id).length,
+    waitingOn: [
+      ...new Set(
+        (waiting ?? [])
+          .filter((w) => w.order_id === o.id)
+          .map((w) => (String(w.error).startsWith("replicate") ? "Replicate" : "OpenAI")),
+      ),
+    ],
     late:
       !!o.late_alert_sent_at ||
       (o.status === "animating" &&

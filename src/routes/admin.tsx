@@ -142,7 +142,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 }
 
 function Totals({ rows }: { rows: AdminOrderRow[] }) {
-  const paid = rows.filter((r) => r.paid_at && r.status !== "refunded");
+  const paid = rows.filter((r) => r.paid_at && !r.comped && r.status !== "refunded");
   const revenue = paid.reduce((s, r) => s + r.amount_cents, 0);
   const cost = rows.reduce((s, r) => s + r.costUsd, 0);
   const stat = (label: string, v: ReactNode) => (
@@ -158,7 +158,8 @@ function Totals({ rows }: { rows: AdminOrderRow[] }) {
       {stat("API cost (all)", `$${cost.toFixed(2)}`)}
       {stat(
         "Needs attention",
-        rows.filter((r) => r.failedJobs || r.late || r.status === "failed").length,
+        rows.filter((r) => r.failedJobs || r.late || r.waitingOn.length || r.status === "failed")
+          .length,
       )}
     </div>
   );
@@ -185,6 +186,14 @@ function OrderRow({ o, open, toggle }: { o: AdminOrderRow; open: boolean; toggle
                 late
               </span>
             ) : null}
+            {o.waitingOn.map((p) => (
+              <span
+                key={p}
+                className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900"
+              >
+                waiting on {p} credit
+              </span>
+            ))}
             {o.failedJobs ? (
               <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">
                 {o.failedJobs} failed

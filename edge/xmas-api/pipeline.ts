@@ -475,7 +475,8 @@ async function failJob(job: OrderJob, msg: string) {
 async function retryOrFail(job: OrderJob, e: unknown) {
   const msg = e instanceof Error ? e.message : String(e);
   console.error(`order job ${job.step}/${job.subject} attempt ${job.attempts}:`, msg);
-  if (e instanceof Throttled) {
+  // Out of provider credit (Replicate 402/429, OpenAI insufficient_quota): wait, don't fail.
+  if (e instanceof Throttled || /insufficient_quota|credit_balance_exhausted/.test(msg)) {
     // Back in the queue with the attempt given back; the next pump tries again.
     await settle(job, {
       status: "queued",

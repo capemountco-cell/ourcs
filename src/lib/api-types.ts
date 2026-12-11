@@ -194,6 +194,8 @@ export type AdminOrderRow = {
   title: string;
   costUsd: number;
   failedJobs: number;
+  /** Providers this order is waiting on (out of credit or rate limited). */
+  waitingOn: string[];
   late: boolean;
   stripeUrl: string | null;
 };
