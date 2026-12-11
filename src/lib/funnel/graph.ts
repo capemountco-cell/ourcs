@@ -166,7 +166,17 @@ const HAIR: Option[] = [
 function appearanceFields(person: string): AppearanceField[] {
   const adult =
     person === "me" || person === "partner" || person === "grandma" || person === "grandpa";
-  const f: AppearanceField[] = [
+  const f: AppearanceField[] = [];
+  // Only asked where the answers don't already say (partner has pronouns, the child a gender).
+  if (person === "me")
+    f.push({
+      key: "look",
+      label: "Draw me as",
+      options: opts(["man", "A man"], ["woman", "A woman"]),
+    });
+  if (person.startsWith("kid_"))
+    f.push({ key: "look", label: "Draw as", options: opts(["boy", "A boy"], ["girl", "A girl"]) });
+  f.push(
     { key: "skin_tone", label: "Skin tone", options: SKIN },
     { key: "hair_color", label: "Hair color", options: HAIR },
     {
@@ -180,7 +190,7 @@ function appearanceFields(person: string): AppearanceField[] {
       ),
     },
     { key: "glasses", label: "Glasses", options: opts(["yes", "Glasses"], ["no", "No glasses"]) },
-  ];
+  );
   if (adult)
     f.push({
       key: "facial_hair",

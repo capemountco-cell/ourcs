@@ -176,7 +176,13 @@ describe("funnel graph", () => {
         "g_appearance_kid_1",
         {
           kind: "appearance",
-          values: { skin_tone: "tan", hair_color: "black", hair_length: "short", glasses: "yes" },
+          values: {
+            look: "boy",
+            skin_tone: "tan",
+            hair_color: "black",
+            hair_length: "short",
+            glasses: "yes",
+          },
         },
       ],
       ["g_tone", sel("heartwarming")],

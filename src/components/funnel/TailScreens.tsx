@@ -1,14 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Mail, Plus, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { api, ApiFailure, uploadPhoto } from "@/lib/api";
 import type { CharacterView, DraftState, GenerationStatus } from "@/lib/api-types";
 import { branchOf } from "@/lib/funnel/answers";
+import { TURNSTILE_SITE_KEY } from "@/lib/config";
 import { formatPrice, LENGTHS } from "@/lib/pricing";
 
 import { MockCharacter, MockPoster } from "./art";
 import { Heading, PrimaryButton, TextLink } from "./FunnelShell";
+import { Turnstile } from "./Turnstile";
 import { DRAFT_KEY, whenSaved } from "./useDraft";
 
 type TailProps = {
@@ -66,10 +68,24 @@ const joinNames = (names: string[]) =>
     ? (names[0] ?? "")
     : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
+const settled = (st: string) => st === "succeeded" || st === "failed" || st === "cancelled";
+
+/** Story and every character finished, one way or the other. */
 const allDrawn = (s: GenerationStatus) =>
-  s.story.status === "succeeded" &&
+  settled(s.story.status) &&
   s.characters.length > 0 &&
-  s.characters.every((c) => c.status === "succeeded");
+  s.characters.every((c) => settled(c.status));
+
+/**
+ * Signed URLs change on every poll; keep the first one per image so the <img> doesn't
+ * reload each second. A new drawing has a new imageId.
+ */
+const urlCache = new Map<string, string>();
+function stableUrl(imageId: string | null, url: string | null): string | null {
+  if (!imageId || !url) return url;
+  if (!urlCache.has(imageId)) urlCache.set(imageId, url);
+  return urlCache.get(imageId) ?? url;
+}
 
 // ---------------------------------------------------------------------------- characters
 
@@ -82,8 +98,22 @@ function useMarkDone() {
   };
 }
 
-export function CharactersScreen({ state, prefix, go }: TailProps) {
-  const { status, error } = useGeneration(api.startGeneration, allDrawn);
+export function CharactersScreen(props: TailProps) {
+  // Turnstile (when configured) runs before generation starts.
+  const [token, setToken] = useState<string | null>(TURNSTILE_SITE_KEY ? null : "");
+  if (token === null)
+    return (
+      <div>
+        <Heading title="We're drawing your characters" />
+        <Turnstile onToken={setToken} />
+      </div>
+    );
+  return <Characters {...props} token={token} />;
+}
+
+function Characters({ state, prefix, go, token }: TailProps & { token: string }) {
+  const start = useCallback(() => api.startGeneration(token || undefined), [token]);
+  const { status, error } = useGeneration(start, allDrawn);
   const markDone = useMarkDone();
   const [redrawing, setRedrawing] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -162,7 +192,7 @@ export function CharactersScreen({ state, prefix, go }: TailProps) {
 
   const firstDone =
     !!status &&
-    status.story.status === "succeeded" &&
+    settled(status.story.status) &&
     status.characters.some((c) => c.status === "succeeded");
   const showSkip = firstDone || now - mountedAt > 20000;
 
@@ -225,25 +255,54 @@ function CharacterGrid({
             <MockCharacter kind={c.kind} name={c.name} />
           ) : c.image ? (
             <img
-              src={c.image}
-              alt={c.name}
-              className="aspect-[3/4] w-full rounded-2xl bg-white object-contain"
+              src={stableUrl(c.imageId, c.image) ?? undefined}
+              alt={`${c.name} as a movie character`}
+              className="aspect-[2/3] w-full rounded-2xl bg-white object-contain"
             />
-          ) : null}
+          ) : (
+            <div className="grid aspect-[2/3] w-full place-items-center rounded-2xl border-2 border-dashed border-line bg-paper px-2 text-sm text-ink-soft">
+              {c.status === "failed" ? "We couldn't draw this one" : "Drawing…"}
+            </div>
+          )}
           <p className="mt-2 font-semibold">{c.name}</p>
           {c.notice ? <p className="mt-1 text-xs text-ink-soft">{c.notice}</p> : null}
-          <button
-            type="button"
-            disabled={!c.canRedraw}
-            onClick={() => onAdjust(c.personKey)}
-            aria-expanded={adjusting === c.personKey}
-            className="mt-1.5 rounded-full border-2 border-evergreen px-4 py-1.5 text-sm font-semibold text-evergreen disabled:border-line disabled:text-ink-soft"
-          >
-            {c.canRedraw ? "Adjust" : "Redrawn"}
-          </button>
+          {c.status === "failed" ? (
+            <RetryButton person={c.personKey} />
+          ) : (
+            <button
+              type="button"
+              disabled={!c.canRedraw}
+              onClick={() => onAdjust(c.personKey)}
+              aria-expanded={adjusting === c.personKey}
+              className="mt-1.5 rounded-full border-2 border-evergreen px-4 py-1.5 text-sm font-semibold text-evergreen disabled:border-line disabled:text-ink-soft"
+            >
+              {c.canRedraw ? "Adjust" : "Redrawn"}
+            </button>
+          )}
         </div>
       ))}
     </div>
+  );
+}
+
+function RetryButton({ person }: { person?: string }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        api
+          .retry(person ? "characters" : "poster", person)
+          .then((s) => qc.setQueryData(GEN_KEY, s))
+          .finally(() => setBusy(false));
+      }}
+      className="mt-1.5 rounded-full border-2 border-evergreen px-4 py-1.5 text-sm font-semibold text-evergreen disabled:opacity-50"
+    >
+      Try again
+    </button>
   );
 }
 
@@ -291,7 +350,7 @@ function AdjustPanel({
       <p className="mt-2 text-base">
         <strong>Add up to three more photos of {character.name}.</strong> Front-facing photos with a
         clear view of the face work best. Each character can be redrawn once, and these photos are
-        deleted as soon as the redraw starts.
+        deleted as soon as the redraw is done.
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
         {previews.map((u, i) => (
@@ -352,7 +411,7 @@ function AdjustPanel({
 // ---------------------------------------------------------------------------- poster
 
 export function PosterScreen({ prefix, go }: TailProps) {
-  const { status, error } = useGeneration(api.startPoster, (s) => s.poster?.status === "succeeded");
+  const { status, error } = useGeneration(api.startPoster, (s) => settled(s.poster?.status ?? ""));
   const markDone = useMarkDone();
   const [leaving, setLeaving] = useState(false);
   const p = status?.poster;
@@ -369,7 +428,13 @@ export function PosterScreen({ prefix, go }: TailProps) {
         </p>
       ) : null}
       <div className="relative mx-auto w-[82%] overflow-hidden rounded-2xl">
-        {p ? (
+        {p?.image && !p.image.startsWith("mock:") ? (
+          <img
+            src={stableUrl(p.imageId, p.image) ?? undefined}
+            alt={`Movie poster: ${p.title}`}
+            className="aspect-[2/3] w-full object-cover"
+          />
+        ) : p ? (
           <MockPoster title={p.title} tagline={p.tagline} />
         ) : (
           <div className="aspect-[2/3] bg-navy" />
@@ -384,7 +449,12 @@ export function PosterScreen({ prefix, go }: TailProps) {
         />
         <div aria-hidden className="absolute inset-x-0 top-0 h-5 bg-gold-deep/90" />
       </div>
-      {done ? (
+      {p?.status === "failed" ? (
+        <div className="mt-6 text-center">
+          <p>The poster didn't come out right.</p>
+          <RetryButton />
+        </div>
+      ) : done ? (
         <div className="mt-6">
           <PrimaryButton
             loading={leaving}
@@ -453,7 +523,15 @@ export function EmailScreen({ state, prefix, go }: TailProps) {
         </h1>
         {poster ? (
           <div className="w-20 shrink-0 rotate-2">
-            <MockPoster title={poster.title} tagline={poster.tagline} small />
+            {poster.image && !poster.image.startsWith("mock:") ? (
+              <img
+                src={stableUrl(poster.imageId, poster.image) ?? undefined}
+                alt=""
+                className="aspect-[2/3] w-full rounded-lg object-cover shadow-xl"
+              />
+            ) : (
+              <MockPoster title={poster.title} tagline={poster.tagline} small />
+            )}
           </div>
         ) : null}
       </div>

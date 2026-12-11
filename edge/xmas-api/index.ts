@@ -3,11 +3,10 @@
 //
 // Anonymous drafts are keyed by a random draft key the browser keeps and sends in
 // the x-draft-key header; only its SHA-256 is stored. Every write is validated
-// against the funnel graph (src/lib/funnel). Generation is mocked in stage 2
-// (XMAS_GENERATION_MODE=mock, the default).
+// against the funnel graph (src/lib/funnel). Generation runs on OpenAI (jobs.ts);
+// XMAS_GENERATION_MODE=mock keeps the stage 2 timeline for UI work without model calls.
 
-import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
-
+import { castOf, displayName, posterTitle } from "../../src/lib/ai/brief";
 import { models } from "../../src/lib/ai/models";
 import type {
   AdjustRequest,
@@ -17,29 +16,18 @@ import type {
   EmailRequest,
   GenerationStatus,
   LengthRequest,
+  RetryRequest,
+  StartRequest,
   UploadUrlRequest,
 } from "../../src/lib/api-types";
 import { disposableMatcher, isValidEmail, normalizeEmail } from "../../src/lib/email/disposable";
-import {
-  choiceValue,
-  getAt,
-  peopleOf,
-  petsOf,
-  setAt,
-  branchOf,
-  MAX_KIDS,
-} from "../../src/lib/funnel/answers";
+import { getAt, setAt, branchOf, MAX_KIDS } from "../../src/lib/funnel/answers";
 import { AnswerError, applyAnswer, type ScreenInput } from "../../src/lib/funnel/apply";
 import { isReachable, resolvePath } from "../../src/lib/funnel/graph";
 import type { Answers } from "../../src/lib/funnel/types";
+import { db, env, HttpError, MODE, UPLOADS } from "./db";
 import DISPOSABLE from "./disposable-domains";
-
-const env = (k: string) => Deno.env.get(k) ?? undefined;
-const db: SupabaseClient = createClient(env("SUPABASE_URL")!, env("SUPABASE_SERVICE_ROLE_KEY")!, {
-  auth: { persistSession: false },
-});
-const UPLOADS = "xmas-uploads";
-const MODE = env("XMAS_GENERATION_MODE") ?? "mock";
+import { afterCharacter, createJobs, createPosterJob, pump, realStatus, requeue } from "./jobs";
 const isDisposable = disposableMatcher(DISPOSABLE);
 const PREFIX: Record<string, string> = { partner: "p_", child: "c_", grandchild: "g_" };
 
@@ -50,16 +38,6 @@ const CORS = {
   "access-control-allow-headers": "authorization, apikey, content-type, x-client-info, x-draft-key",
   "access-control-allow-methods": "GET, POST, OPTIONS",
 };
-
-class HttpError extends Error {
-  constructor(
-    public status: number,
-    public code: string,
-    message: string,
-  ) {
-    super(message);
-  }
-}
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -84,6 +62,8 @@ Deno.serve(async (req) => {
   }
 });
 
+// Each route declares its own body type; the router hands over parsed JSON.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Handler = (req: Request, body: any) => Promise<unknown>;
 
 // ----------------------------------------------------------------------------- helpers
@@ -241,56 +221,47 @@ const STORY_S = 5;
 const CHAR_S = 8;
 const POSTER_S = 9;
 
-function displayName(answers: Answers, person: string): string {
-  const n = (k: string) => {
-    const v = getAt(answers, `names.${k}`);
-    return typeof v === "string" && v ? v : undefined;
-  };
-  if (person.startsWith("kid_")) return n(`kids.${person.slice(4)}`) ?? "Child";
-  const fallback: Record<string, string> = {
-    partner: "Partner",
-    me: "You",
-    child: "Child",
-    grandma: "Grandma",
-    grandpa: "Grandpa",
-    dog: "Dog",
-    cat: "Cat",
-  };
-  return n(person) ?? fallback[person] ?? person;
-}
-
-function castOf(answers: Answers): { person: string; kind: "human" | "dog" | "cat" }[] {
-  return [
-    ...peopleOf(answers).map((person) => ({ person, kind: "human" as const })),
-    ...petsOf(answers).map((p) => ({ person: p, kind: p })),
-  ];
-}
-
-function posterTitle(answers: Answers): string {
-  const b = branchOf(answers);
-  const name = (p: string) => displayName(answers, p);
-  if (b === "partner") return `${name("partner")} & ${name("me")}`;
-  if (b === "grandchild") {
-    const from = choiceValue(answers, "from");
-    return `${name("child")} & ${from === "grandpa" ? name("grandpa") : name("grandma")}`;
-  }
-  return `${name("child")}'s Christmas`;
-}
-
 const progressAt = (startedAt: string | null, seconds: number) => {
   if (!startedAt) return 0;
   const elapsed = (Date.now() - new Date(startedAt).getTime()) / 1000;
   return Math.max(0, Math.min(100, Math.round((elapsed / seconds) * 100)));
 };
 
-async function startGeneration(d: Draft) {
-  if (MODE !== "mock") throw new HttpError(501, "not_ready", "Real generation arrives in stage 3");
-  const done = (await stateOf(d)).current;
-  if (done !== tailId(d.answers, "gen_characters") && !d.generation_started_at) {
+/** Cloudflare Turnstile, enforced once TURNSTILE_SECRET is set. */
+async function verifyTurnstile(req: Request, token: string | undefined) {
+  const secret = env("TURNSTILE_SECRET");
+  if (!secret) return;
+  if (!token) throw new HttpError(403, "turnstile", "Please confirm you're not a robot.");
+  const form = new FormData();
+  form.append("secret", secret);
+  form.append("response", token);
+  form.append("remoteip", clientIp(req));
+  const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    method: "POST",
+    body: form,
+  });
+  const out = (await res.json().catch(() => ({}))) as { success?: boolean };
+  if (!out.success) throw new HttpError(403, "turnstile", "Please confirm you're not a robot.");
+}
+
+async function startGeneration(req: Request, d: Draft, body: StartRequest) {
+  if (d.generation_started_at) return;
+  if (resolvePath(d.answers).current !== tailId(d.answers, "gen_characters")) {
     throw new HttpError(409, "not_ready", "Finish the questions first");
   }
-  if (d.generation_started_at) return;
+  await verifyTurnstile(req, body?.turnstileToken);
+  await rateLimit(`gen:ip:${await sha256(`xmas:${clientIp(req)}`)}`, 6, 86400);
   await rateLimit(`gen:draft:${d.id}`, 3, 86400);
+  if (MODE !== "mock") {
+    await createJobs(d.id, d.answers);
+    const now = new Date().toISOString();
+    await db
+      .from("xmas_drafts")
+      .update({ generation_started_at: now, status: "generating" })
+      .eq("id", d.id);
+    d.generation_started_at = now;
+    return;
+  }
   const t0 = Date.now();
   const at = (s: number) => new Date(t0 + s * 1000).toISOString();
   const cast = castOf(d.answers);
@@ -306,21 +277,19 @@ async function startGeneration(d: Draft) {
     })),
     { onConflict: "draft_id,person_key", ignoreDuplicates: true },
   );
-  await db
-    .from("xmas_jobs")
-    .upsert(
-      [
-        { draft_id: d.id, step: "story", subject: "", status: "running", started_at: at(0) },
-        ...cast.map((c, i) => ({
-          draft_id: d.id,
-          step: "characters",
-          subject: c.person,
-          status: "running",
-          started_at: at(STORY_S + i * CHAR_S),
-        })),
-      ],
-      { onConflict: "draft_id,step,subject", ignoreDuplicates: true },
-    );
+  await db.from("xmas_jobs").upsert(
+    [
+      { draft_id: d.id, step: "story", subject: "", status: "running", started_at: at(0) },
+      ...cast.map((c, i) => ({
+        draft_id: d.id,
+        step: "characters",
+        subject: c.person,
+        status: "running",
+        started_at: at(STORY_S + i * CHAR_S),
+      })),
+    ],
+    { onConflict: "draft_id,step,subject", ignoreDuplicates: true },
+  );
   const now = new Date(t0).toISOString();
   await db
     .from("xmas_drafts")
@@ -331,17 +300,16 @@ async function startGeneration(d: Draft) {
 
 async function startPoster(d: Draft) {
   if (!d.generation_started_at) throw new HttpError(409, "not_ready", "Characters first");
-  await db
-    .from("xmas_posters")
-    .upsert(
-      {
-        draft_id: d.id,
-        title: posterTitle(d.answers),
-        tagline: "Based on a true story",
-        status: "running",
-      },
-      { onConflict: "draft_id", ignoreDuplicates: true },
-    );
+  if (MODE !== "mock") return createPosterJob(d.id, d.answers);
+  await db.from("xmas_posters").upsert(
+    {
+      draft_id: d.id,
+      title: posterTitle(d.answers),
+      tagline: "Based on a true story",
+      status: "running",
+    },
+    { onConflict: "draft_id", ignoreDuplicates: true },
+  );
   // The poster starts once the last character is drawn.
   const { data: jobs } = await db
     .from("xmas_jobs")
@@ -362,6 +330,7 @@ async function startPoster(d: Draft) {
 }
 
 async function generationStatus(d: Draft): Promise<GenerationStatus> {
+  if (MODE !== "mock") return realStatus(d.id);
   const [{ data: jobs }, { data: chars }, { data: poster }] = await Promise.all([
     db
       .from("xmas_jobs")
@@ -430,6 +399,7 @@ async function generationStatus(d: Draft): Promise<GenerationStatus> {
       progress: t.progress,
       status: t.status,
       image: t.status === "succeeded" ? `mock:${c.kind}` : null,
+      imageId: t.status === "succeeded" ? `mock:${c.kind}` : null,
       canRedraw: (c.redraws_used ?? 0) < 1,
       notice: c.refusal_reason,
     };
@@ -455,6 +425,7 @@ async function generationStatus(d: Draft): Promise<GenerationStatus> {
       progress: t.progress,
       status: t.status,
       image: t.status === "succeeded" ? "mock:poster" : null,
+      imageId: t.status === "succeeded" ? "mock:poster" : null,
     };
   }
   await Promise.all(updates);
@@ -524,6 +495,15 @@ const ROUTES: Record<string, Handler> = {
       );
     }
     await saveAnswers(d, next);
+    if (body.node === tailId(d.answers, "gen_characters") && MODE !== "mock") {
+      // Characters approved: their source photos go once nothing is still drawing from them.
+      await db
+        .from("xmas_characters")
+        .update({ approved_at: new Date().toISOString() })
+        .eq("draft_id", d.id)
+        .is("approved_at", null);
+      await afterCharacter(d.id);
+    }
     return stateOf(d);
   },
 
@@ -542,9 +522,31 @@ const ROUTES: Record<string, Handler> = {
     return { path, signedUrl: data.signedUrl };
   },
 
-  "POST /generate/start": async (req) => {
+  "POST /generate/start": async (req, body: StartRequest) => {
     const d = await loadDraft(req);
-    await startGeneration(d);
+    await startGeneration(req, d, body);
+    return generationStatus(d);
+  },
+
+  /** Try a failed character, story or poster again. */
+  "POST /generate/retry": async (req, body: RetryRequest) => {
+    const d = await loadDraft(req);
+    if (MODE === "mock") return generationStatus(d);
+    const step = body?.step;
+    if (step !== "story" && step !== "characters" && step !== "poster")
+      throw new HttpError(400, "bad_request", "Unknown step");
+    const subject = step === "characters" ? String(body.person ?? "") : "";
+    const { data: j } = await db
+      .from("xmas_jobs")
+      .select("status")
+      .eq("draft_id", d.id)
+      .eq("step", step)
+      .eq("subject", subject)
+      .maybeSingle();
+    if (!j) throw new HttpError(404, "not_found", "Nothing to retry");
+    if (j.status !== "failed") return generationStatus(d);
+    await rateLimit(`retry:draft:${d.id}`, 6, 86400);
+    await requeue(d.id, step, subject);
     return generationStatus(d);
   },
 
@@ -572,19 +574,36 @@ const ROUTES: Record<string, Handler> = {
       throw new HttpError(409, "redraw_used", "This character has already been redrawn once.");
     const metas = await Promise.all(paths.map((p) => ownPhoto(d.id, p)));
     if (metas.some((m) => !m)) throw new HttpError(400, "photo_missing", "Photo not found");
-    await db
-      .from("xmas_uploads")
-      .insert(
-        paths.map((p, i) => ({
-          draft_id: d.id,
-          person_key: body.person,
-          purpose: "adjust",
-          storage_path: p,
-          content_type: metas[i]!.mimetype,
-          bytes: metas[i]!.size,
-        })),
-      );
-    // Mock redraw: restart this character's job now. (Stage 3: redraw with the photos, then delete.)
+    await db.from("xmas_uploads").insert(
+      paths.map((p, i) => ({
+        draft_id: d.id,
+        person_key: body.person,
+        purpose: "adjust",
+        storage_path: p,
+        content_type: metas[i]!.mimetype,
+        bytes: metas[i]!.size,
+      })),
+    );
+    if (MODE !== "mock") {
+      // The redraw job reads these photos and deletes them as soon as it is done.
+      await db
+        .from("xmas_characters")
+        .update({ redraws_used: 1 })
+        .eq("draft_id", d.id)
+        .eq("person_key", body.person);
+      await requeue(d.id, "characters", body.person);
+      // A poster drawn before the redraw would show the old character.
+      const { data: pj } = await db
+        .from("xmas_jobs")
+        .select("id")
+        .eq("draft_id", d.id)
+        .eq("step", "poster")
+        .maybeSingle();
+      if (pj) await requeue(d.id, "poster");
+      await pump(d.id);
+      return generationStatus(d);
+    }
+    // Mock redraw: restart this character's job now.
     await db
       .from("xmas_characters")
       .update({ redraws_used: 1, status: "running", progress: 0, image_path: null })

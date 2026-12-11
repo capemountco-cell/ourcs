@@ -73,6 +73,7 @@ create table xmas_stories (
   tagline text not null,
   synopsis text not null,
   chapters jsonb not null,                        -- [{title, quote, beat}] x5
+  poster_scene text,                              -- migration xmas_story_poster_scene
   model text not null,
   created_at timestamptz not null default now()
 );

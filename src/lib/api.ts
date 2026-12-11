@@ -63,7 +63,10 @@ export const api = {
     call<DraftState>("POST", "/answer", { node, input }),
   uploadUrl: (person: string, contentType: string, purpose: "source" | "adjust") =>
     call<UploadUrlResponse>("POST", "/upload-url", { person, contentType, purpose }),
-  startGeneration: () => call<GenerationStatus>("POST", "/generate/start", {}),
+  startGeneration: (turnstileToken?: string) =>
+    call<GenerationStatus>("POST", "/generate/start", turnstileToken ? { turnstileToken } : {}),
+  retry: (step: "story" | "characters" | "poster", person?: string) =>
+    call<GenerationStatus>("POST", "/generate/retry", person ? { step, person } : { step }),
   startPoster: () => call<GenerationStatus>("POST", "/generate/poster", {}),
   status: () => call<GenerationStatus>("GET", "/generate/status"),
   adjust: (person: string, paths: string[]) =>

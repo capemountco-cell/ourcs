@@ -504,3 +504,43 @@ Paths the screenshots don't show, each with a proposed default:
 6. Tone labels for kid branches: keep Romantic / Funny / Adventurous, or Heartwarming / Funny / Adventurous?
 7. Child occasion: the 5-option list (with "To say I love you") or the 4-option one?
 8. **Timeline:** today is Dec 11 and the default `ORDER_DEADLINE` is Dec 21. Seven review-gated stages before real orders can flow is very tight for this season.
+
+---
+
+## 12. Stage 3 notes: real generation
+
+**Models** (checked against the live API on 2026-12-11; the docs site was unreachable from the build
+environment, so parameters were verified by test calls). All in `src/lib/ai/models.ts`, overridable by env:
+
+| Use                                                 | Default                                       | Env                                            |
+| --------------------------------------------------- | --------------------------------------------- | ---------------------------------------------- |
+| Story outline, photo description (refusal fallback) | `gpt-5.5` (Responses API, strict JSON schema) | `OPENAI_TEXT_MODEL`                            |
+| Characters, redraws                                 | `gpt-image-2.6-flare`, quality `medium`       | `OPENAI_IMAGE_MODEL`, `OPENAI_IMAGE_QUALITY`   |
+| Poster                                              | same model, quality `high`                    | `OPENAI_POSTER_MODEL`, `OPENAI_POSTER_QUALITY` |
+
+- `gpt-image-1.5` (the stage 2 placeholder) is not available to this key; `gpt-image-1` was shut down.
+- gpt-image-2.x edits take several `image[]` parts and reject `input_fidelity` (400
+  `invalid_input_fidelity_model`), so it is never sent. `background: "opaque"` is sent on every call:
+  without it, photo edits sometimes came back transparent.
+- Prices used for the cost report (USD per 1M tokens): gpt-5.5 in 5 / out 30; gpt-image-2.6 text in 5,
+  image in 8, image out 30. Re-check when models change.
+
+**Jobs.** `xmas_jobs` rows per draft: `story`, one `characters` per cast member, `poster` (after all
+characters and the story have finished). Each status poll claims runnable jobs with a conditional update
+and runs them in `EdgeRuntime.waitUntil`; 4 image jobs at once per draft; 3 attempts; a run quiet for
+5 minutes is reclaimed. Progress bars are time estimates capped at 95 % until the job succeeds.
+
+**Measured** (smoke tests, `scripts/smoke-generation.ts`): characters ~10–15 s each (parallel), story
+~13 s, poster ~13–20 s; whole tail 36–45 s. Cost per draft: $0.20 (3 characters from descriptions),
+$0.28 (3 characters from photos plus one redraw), about $0.03–0.05 per character and $0.08 per poster.
+
+**Photos.** Source photos are deleted once the characters are approved (Continue on the Meet screen,
+or Continue without waiting) and no character job is still running. Adjust photos are deleted as soon
+as the redraw finishes (or finally fails). A redraw re-queues the poster if one exists.
+
+**Refusal fallback.** If the image model refuses a photo, gpt-5.5 describes the visible appearance in one
+neutral sentence and the character is drawn from that, with a notice under the character. Tested with
+the `XMAS_SIMULATE_PHOTO_REFUSAL=1` secret (set only for the test, then removed).
+
+**Known gaps.** Extra kids have no age question, so the model guesses their age. Editing answers after
+generation has started does not redraw anything.

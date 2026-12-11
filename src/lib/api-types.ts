@@ -32,8 +32,10 @@ export type CharacterView = {
   kind: "human" | "dog" | "cat";
   progress: number;
   status: GenItemStatus;
-  /** Signed URL, or "mock:human" | "mock:dog" | "mock:cat" while generation is mocked. */
+  /** Signed URL (changes on every poll), or "mock:human" | "mock:dog" | "mock:cat" in mock mode. */
   image: string | null;
+  /** Stable id of the image; changes only when the drawing changes. */
+  imageId: string | null;
   canRedraw: boolean;
   /** Set when we drew from a description because the photo could not be used. */
   notice: string | null;
@@ -44,7 +46,8 @@ export type PosterView = {
   tagline: string;
   progress: number;
   status: GenItemStatus;
-  image: string | null; // "mock:poster" while mocked
+  image: string | null; // "mock:poster" in mock mode
+  imageId: string | null;
 };
 
 export type GenerationStatus = {
@@ -52,6 +55,9 @@ export type GenerationStatus = {
   characters: CharacterView[];
   poster: PosterView | null;
 };
+
+export type StartRequest = { turnstileToken?: string };
+export type RetryRequest = { step: "story" | "characters" | "poster"; person?: string };
 
 export type AdjustRequest = { person: string; paths: string[] };
 
