@@ -6,9 +6,12 @@ import { api } from "@/lib/api";
 /** The sample movie chosen in /admin. Shows a still poster until one is set. */
 export function SampleMovie({
   fallbackPoster,
+  still,
   className = "",
 }: {
   fallbackPoster?: string;
+  /** A landscape still to show before playing, in place of the (portrait) movie poster. */
+  still?: string;
   className?: string;
 }) {
   const q = useQuery({ queryKey: ["sample"], queryFn: api.sample, staleTime: 3600_000 });
@@ -19,9 +22,9 @@ export function SampleMovie({
         controls
         playsInline
         preload="metadata"
-        poster={s.poster ?? fallbackPoster}
+        poster={still ?? s.poster ?? fallbackPoster}
         src={s.video ?? s.videoHd ?? undefined}
-        className={`aspect-video w-full rounded-2xl bg-black shadow-2xl ${className}`}
+        className={`aspect-video w-full rounded-2xl bg-black object-cover shadow-2xl ${className}`}
       >
         <track kind="captions" />
       </video>

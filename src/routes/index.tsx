@@ -1,26 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  BookOpen,
-  Camera,
-  Clapperboard,
-  Eye,
-  Gift,
-  Heart,
-  Lock,
-  Mail,
-  Menu,
-  Moon,
-  Music,
-  PenLine,
-  Share2,
-  ShieldCheck,
-  Sparkles,
-  Star,
-  X,
-} from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { ArrowRight, Check, Lock, Menu, ShieldCheck, Star, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 import { Logo } from "@/components/Logo";
 import { Footer } from "@/components/site/Footer";
@@ -57,15 +38,21 @@ const DEADLINE = orderDeadline(import.meta.env["VITE_ORDER_DEADLINE"] as string 
 
 function Cta({
   className = "",
+  tone = "gold",
   children = "Start my free preview",
 }: {
   className?: string;
+  tone?: "gold" | "green";
   children?: ReactNode;
 }) {
+  const colors =
+    tone === "gold"
+      ? "bg-gold text-evergreen-deep hover:brightness-105"
+      : "bg-evergreen text-cream hover:bg-evergreen-deep";
   return (
     <Link
       to="/create"
-      className={`inline-flex min-h-tap items-center justify-center gap-2 rounded-2xl bg-gold px-7 text-lg font-semibold text-navy shadow-[0_10px_30px_-10px_rgba(244,200,115,0.7)] transition hover:brightness-105 ${className}`}
+      className={`inline-flex min-h-tap items-center justify-center gap-2 rounded-full px-8 text-lg font-semibold shadow-[0_14px_30px_-14px_rgba(0,0,0,0.5)] transition ${colors} ${className}`}
     >
       {children} <ArrowRight className="size-5" aria-hidden />
     </Link>
@@ -74,69 +61,85 @@ function Cta({
 
 function Landing() {
   return (
-    <div className="bg-cream text-ink">
+    <div className="bg-cream pb-24 text-ink sm:pb-0">
       <Header />
       <Hero />
       <Sample />
-      <Why />
-      <BeforeAfter />
       <HowItWorks />
+      <BeforeAfter />
+      <Why />
       <Reviews />
-      <Dedication />
       <Pricing />
-      <Addons />
       <Guarantee />
       <Footer />
+      <MobileBar />
+    </div>
+  );
+}
+
+/** Small caps kicker above a section title. */
+function Kicker({ children, light = false }: { children: ReactNode; light?: boolean }) {
+  return (
+    <p
+      className={`text-xs font-semibold tracking-[0.22em] uppercase sm:text-sm ${light ? "text-gold" : "text-gold-deep"}`}
+    >
+      {children}
+    </p>
+  );
+}
+
+/** A thin gold rule with a star in the middle. */
+function Ornament({ className = "" }: { className?: string }) {
+  return (
+    <div className={`flex items-center justify-center gap-3 text-gold ${className}`} aria-hidden>
+      <span className="h-px w-16 bg-gold sm:w-24" />
+      <Star className="size-4 fill-current" />
+      <span className="h-px w-16 bg-gold sm:w-24" />
     </div>
   );
 }
 
 function Header() {
   const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 24);
-    on();
-    window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
-  }, []);
   const links = [
     ["#sample", "Sample movie"],
     ["#how", "How it works"],
     ["#pricing", "Pricing"],
   ] as const;
   return (
-    <header
-      className={`sticky top-0 z-40 transition-colors ${scrolled || open ? "bg-navy/95 shadow-lg backdrop-blur" : "bg-navy"}`}
-    >
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5 text-cream">
-        <Link to="/" aria-label={BRAND_NAME}>
-          <Logo className="w-14 text-gold" />
+    <header className="sticky top-0 z-40 border-b border-gold/30 bg-evergreen-deep text-cream">
+      <div className="mx-auto grid h-18 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-3 sm:h-22 sm:px-6">
+        <div className="flex items-center">
+          <nav className="hidden gap-7 text-sm font-semibold md:flex" aria-label="Main">
+            {links.map(([h, l]) => (
+              <a key={h} href={h} className="text-cream/85 hover:text-cream">
+                {l}
+              </a>
+            ))}
+          </nav>
+          <button
+            className="grid size-12 place-items-center md:hidden"
+            aria-label={open ? "Close menu" : "Open menu"}
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? <X /> : <Menu />}
+          </button>
+        </div>
+        <Link to="/" aria-label={BRAND_NAME} className="justify-self-center">
+          <Logo className="w-14 text-gold sm:w-20" />
         </Link>
-        <nav className="hidden gap-6 text-sm font-semibold sm:flex">
-          {links.map(([h, l]) => (
-            <a key={h} href={h} className="text-cream/80 hover:text-cream">
-              {l}
-            </a>
-          ))}
-        </nav>
-        <Link
-          to="/create"
-          className="ml-auto hidden rounded-xl bg-gold px-4 py-2 text-sm font-semibold text-navy sm:inline-flex"
-        >
-          Make my movie
-        </Link>
-        <button
-          className="ml-auto grid size-11 place-items-center sm:hidden"
-          aria-label={open ? "Close menu" : "Open menu"}
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? <X /> : <Menu />}
-        </button>
+        <div className="flex justify-end">
+          <Link
+            to="/create"
+            className="hidden min-h-11 items-center rounded-full bg-gold px-5 text-sm font-semibold text-evergreen-deep hover:brightness-105 md:inline-flex"
+          >
+            Start free preview
+          </Link>
+        </div>
       </div>
       {open ? (
-        <nav className="flex flex-col gap-1 px-5 pb-5 text-cream sm:hidden">
+        <nav className="flex flex-col gap-1 px-5 pb-5 md:hidden" aria-label="Main">
           {links.map(([h, l]) => (
             <a
               key={h}
@@ -147,71 +150,88 @@ function Header() {
               {l}
             </a>
           ))}
-          <Cta className="mt-2" />
         </nav>
       ) : null}
     </header>
   );
 }
 
+const POSTERS = [
+  {
+    src: "/examples/poster-child.webp",
+    alt: "Example poster of a child's Christmas movie",
+    caption: "For the little ones",
+    side: "-rotate-3",
+  },
+  {
+    src: "/examples/poster-couple.webp",
+    alt: "Example poster: Matt & Jess, Love Glides Home for Christmas",
+    caption: "For the two of you",
+    side: "",
+  },
+  {
+    src: "/examples/scene-fireplace.webp",
+    alt: "Example scene by the fireplace",
+    caption: "For the whole family",
+    side: "rotate-3",
+  },
+];
+
 function Hero() {
   return (
-    <section className="relative isolate overflow-hidden bg-navy text-cream">
-      <img
-        src="/examples/scene-rink.webp"
-        alt=""
-        className="absolute inset-0 -z-10 size-full object-cover opacity-45"
-        fetchPriority="high"
-      />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-navy/40 via-navy/60 to-navy" />
-      <div className="snowfall far" aria-hidden />
-      <div className="snowfall" aria-hidden />
-      <div className="snowfall near" aria-hidden />
-      <div className="absolute inset-0 overflow-hidden" aria-hidden>
-        <div className="film-grain" />
+    <section className="bg-evergreen px-5 pt-12 pb-14 text-center text-cream sm:pt-20 sm:pb-20">
+      <div className="mx-auto max-w-3xl">
+        <Kicker light>The gift they'll watch every year</Kicker>
+        <h1 className="mt-4 font-display text-[2.75rem] leading-[1.04] font-semibold sm:text-6xl lg:text-7xl">
+          Starring the people you love
+        </h1>
+        <Ornament className="mt-6" />
+        <p className="mx-auto mt-6 max-w-xl text-lg text-cream/85 sm:text-xl">
+          Answer a few questions and add a photo or two. We turn your family into animated
+          characters and write a narrated Christmas movie from your memories, traditions and inside
+          jokes.
+        </p>
+        <div className="mt-8 flex flex-col items-center gap-4">
+          <Cta className="w-full max-w-xs sm:w-auto sm:max-w-none" />
+          <ul className="flex flex-wrap justify-center gap-x-6 gap-y-1.5 text-sm text-cream/85 sm:text-base">
+            {[
+              "Free preview, no card needed",
+              "You approve the script",
+              "Ready within 24 hours",
+            ].map((t) => (
+              <li key={t} className="flex items-center gap-1.5">
+                <Check className="size-4 text-gold" aria-hidden /> {t}
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm text-cream/70">
+            Order by <strong className="text-cream">{deadlineLabel(DEADLINE)}</strong> for delivery
+            before Christmas.
+          </p>
+        </div>
       </div>
-      <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 pt-14 pb-20 md:grid-cols-[1.15fr_0.85fr] md:pt-24 md:pb-28">
-        <div className="text-center md:text-left">
-          <p className="text-sm font-semibold tracking-[0.18em] text-gold uppercase">
-            The gift they'll watch every year
-          </p>
-          <h1 className="mt-3 font-display text-4xl leading-[1.05] font-semibold sm:text-6xl">
-            Starring the people you love
-          </h1>
-          <p className="mx-auto mt-5 max-w-xl text-lg text-cream/85 md:mx-0">
-            Answer a few questions and add a photo or two. We turn your family into animated
-            characters and write a narrated Christmas movie from your memories, traditions and
-            inside jokes. You approve the script, and it's yours within 24 hours.
-          </p>
-          <div className="mt-8 flex flex-col items-center gap-3 md:items-start">
-            <Cta />
-            <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm text-cream/80 md:justify-start">
-              {[
-                "Free preview, no card needed",
-                "You approve the script",
-                "One payment, no subscription",
-              ].map((t) => (
-                <li key={t} className="flex items-center gap-1.5">
-                  <Sparkles className="size-4 text-gold" aria-hidden /> {t}
-                </li>
-              ))}
-            </ul>
-            <p className="text-sm text-cream/70">
-              Order by <strong className="text-cream">{deadlineLabel(DEADLINE)}</strong> for
-              delivery before Christmas.
-            </p>
-          </div>
-        </div>
-        <div className="relative mx-auto w-56 sm:w-72 md:w-full md:max-w-sm">
-          <img
-            src="/examples/poster-couple.webp"
-            alt="Example movie poster: Matt & Jess, Love Glides Home for Christmas"
-            className="w-full rotate-2 rounded-xl shadow-[0_30px_60px_-15px_rgba(0,0,0,0.7)] ring-1 ring-white/10"
-          />
-          <span className="absolute -bottom-3 -left-3 rounded-full bg-gold px-3 py-1 text-xs font-semibold text-navy">
-            Example poster
-          </span>
-        </div>
+      <div className="mx-auto mt-12 flex max-w-5xl items-center justify-center gap-4 sm:mt-16 lg:gap-10">
+        {POSTERS.map((p) => (
+          <figure
+            key={p.src}
+            className={`rounded-md bg-cream p-3 pb-3.5 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.55)] ${
+              p.side
+                ? `hidden w-[27%] md:block ${p.side}`
+                : "relative z-10 w-[72%] max-w-[340px] md:w-[38%]"
+            }`}
+          >
+            <img
+              src={p.src}
+              alt={p.alt}
+              className="aspect-[2/3] w-full rounded-sm object-cover"
+              loading={p.side ? "lazy" : "eager"}
+              {...(p.side ? {} : { fetchPriority: "high" as const })}
+            />
+            <figcaption className="mt-2 font-display text-sm text-ink-soft italic">
+              {p.caption}
+            </figcaption>
+          </figure>
+        ))}
       </div>
     </section>
   );
@@ -222,31 +242,27 @@ function Section({
   title,
   kicker,
   children,
-  dark = false,
+  tone = "cream",
 }: {
   id?: string;
   title: string;
   kicker?: string;
   children: ReactNode;
-  dark?: boolean;
+  tone?: "cream" | "deep" | "green";
 }) {
+  const bg = { cream: "", deep: "bg-cream-deep", green: "bg-evergreen text-cream" }[tone];
   return (
-    <section
-      id={id}
-      className={`scroll-mt-16 px-5 py-16 sm:py-24 ${dark ? "bg-navy text-cream" : ""}`}
-    >
-      <div className="mx-auto max-w-5xl">
+    <section id={id} className={`scroll-mt-20 px-5 py-14 sm:py-24 ${bg}`}>
+      <div className="mx-auto max-w-6xl">
         <div className="text-center">
-          {kicker ? (
-            <p
-              className={`text-sm font-semibold tracking-[0.16em] uppercase ${dark ? "text-gold" : "text-gold-deep"}`}
-            >
-              {kicker}
-            </p>
-          ) : null}
-          <h2 className="mt-2 font-display text-3xl font-semibold sm:text-4xl">{title}</h2>
+          {kicker ? <Kicker light={tone === "green"}>{kicker}</Kicker> : null}
+          <h2
+            className={`mt-2 font-display text-3xl leading-tight font-semibold sm:text-5xl ${tone === "green" ? "" : "text-evergreen"}`}
+          >
+            {title}
+          </h2>
         </div>
-        <div className="mt-10">{children}</div>
+        <div className="mt-8 sm:mt-12">{children}</div>
       </div>
     </section>
   );
@@ -254,9 +270,15 @@ function Section({
 
 function Sample() {
   return (
-    <Section id="sample" kicker="Watch" title="See what yours could look like" dark>
-      <SampleMovie fallbackPoster="/examples/scene-fireplace.webp" className="mx-auto max-w-4xl" />
-      <p className="mt-4 text-center text-sm text-cream/70">
+    <Section id="sample" kicker="Watch a sample" title="See what yours could look like">
+      <div className="mx-auto max-w-4xl rounded-2xl border-4 border-white shadow-[0_30px_60px_-30px_rgba(0,0,0,0.5)] sm:border-[6px]">
+        <SampleMovie
+          still="/examples/scene-fireplace.webp"
+          fallbackPoster="/examples/scene-fireplace.webp"
+          className="rounded-xl"
+        />
+      </div>
+      <p className="mx-auto mt-4 max-w-2xl text-center text-sm text-ink-soft">
         An example movie, made with AI-generated people. Yours is written from your answers: your
         names, your memories, your inside jokes.
       </p>
@@ -264,47 +286,47 @@ function Sample() {
   );
 }
 
-const WHY = [
+const STEPS = [
   {
-    icon: Heart,
-    title: "It's about you, not a template",
-    text: "The story comes from your answers: your names, how you met, your traditions, the jokes only your family gets.",
+    title: "Tell your story",
+    text: "A few minutes of easy questions about the people in your movie and the moments you share.",
   },
   {
-    icon: Eye,
-    title: "See it before you pay",
-    text: "Your animated characters and movie poster are free to preview. No card needed.",
+    title: "Photos become characters",
+    text: "Add a photo of each person, or describe them, and we draw them as animated characters.",
   },
   {
-    icon: PenLine,
-    title: "You approve the script",
-    text: "Read it first and ask for changes before anything is animated.",
+    title: "See it free",
+    text: "Your characters, movie poster and story outline appear right away. No card needed.",
   },
   {
-    icon: Share2,
-    title: "A keepsake to keep and share",
-    text: "Your names in the end credits, a dedication from you, downloads to keep and a private link to share with family.",
+    title: "Approve, and it's yours",
+    text: "Read the script and ask for changes. Your movie is ready within 24 hours, with a link to share.",
   },
 ];
 
-function Why() {
+function HowItWorks() {
   return (
-    <Section kicker="Why it's different" title="The most personal gift you can give">
-      <ul className="grid gap-5 sm:grid-cols-2">
-        {WHY.map((w) => (
-          <li key={w.title} className="flex gap-4 rounded-2xl bg-paper p-5 ring-1 ring-line">
-            <w.icon className="size-7 shrink-0 text-evergreen" aria-hidden />
+    <Section id="how" kicker="How it works" title="From your story to your movie" tone="deep">
+      <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+        {STEPS.map((s, i) => (
+          <li
+            key={s.title}
+            className="flex gap-4 rounded-2xl bg-cream p-5 ring-1 ring-line sm:flex-col sm:gap-3 sm:p-6"
+          >
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-evergreen font-display text-xl font-semibold text-gold">
+              {i + 1}
+            </span>
             <div>
-              <h3 className="font-display text-xl font-semibold">{w.title}</h3>
-              <p className="mt-1 text-ink-soft">{w.text}</p>
+              <h3 className="font-display text-xl font-semibold text-evergreen">{s.title}</h3>
+              <p className="mt-1 text-ink-soft">{s.text}</p>
             </div>
           </li>
         ))}
-      </ul>
-      <p className="mx-auto mt-8 max-w-2xl text-center text-lg text-ink-soft">
-        Stuck on what to get the people who have everything? Make them the stars of their own
-        Christmas movie, perfect for parents, grandparents, partners and kids.
-      </p>
+      </ol>
+      <div className="mt-10 text-center">
+        <Cta tone="green" className="w-full max-w-xs sm:w-auto sm:max-w-none" />
+      </div>
     </Section>
   );
 }
@@ -319,24 +341,27 @@ const PAIRS = [
 function BeforeAfter() {
   return (
     <Section kicker="Your photos, animated" title="From one photo to a movie star">
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-4">
         {PAIRS.map((p) => (
-          <figure key={p.name} className="overflow-hidden rounded-2xl bg-paper ring-1 ring-line">
-            <div className="relative">
-              <img
-                src={`/examples/${p.art}.webp`}
-                alt={`${p.name} as an animated character`}
-                className="aspect-[3/4] w-full bg-white object-contain"
-                loading="lazy"
-              />
-              <img
-                src={`/examples/${p.photo}.webp`}
-                alt={`Photo of ${p.name}`}
-                className="absolute top-2 left-2 size-16 rounded-xl object-cover shadow-lg ring-2 ring-white sm:size-20"
-                loading="lazy"
-              />
-            </div>
-            <figcaption className="px-3 py-2 text-sm font-semibold">{p.name}</figcaption>
+          <figure
+            key={p.name}
+            className="relative overflow-hidden rounded-2xl bg-white ring-1 ring-line"
+          >
+            <img
+              src={`/examples/${p.art}.webp`}
+              alt={`${p.name} as an animated character`}
+              className="aspect-[3/4] w-full object-contain"
+              loading="lazy"
+            />
+            <img
+              src={`/examples/${p.photo}.webp`}
+              alt={`Photo of ${p.name}`}
+              className="absolute top-2.5 left-2.5 size-12 rounded-xl object-cover shadow-lg ring-[3px] ring-white sm:size-18"
+              loading="lazy"
+            />
+            <figcaption className="border-t border-line/60 px-4 py-2.5 font-display text-lg font-semibold text-evergreen">
+              {p.name}
+            </figcaption>
           </figure>
         ))}
       </div>
@@ -347,49 +372,49 @@ function BeforeAfter() {
   );
 }
 
-const STEPS = [
+const WHY = [
   {
-    icon: PenLine,
-    title: "You tell the story",
-    text: "A few minutes of easy questions about the people in your movie and the moments you share.",
+    title: "About you, not a template",
+    text: "Your names, how you met, your traditions, the jokes only your family gets.",
   },
   {
-    icon: Camera,
-    title: "Photos become characters",
-    text: "Add a photo of each person (or describe them) and we draw them as animated characters.",
+    title: "See it before you pay",
+    text: "Your characters and movie poster are free to preview. No card needed.",
   },
   {
-    icon: Gift,
-    title: "See it free, before you pay",
-    text: "Your characters, your movie poster and the story outline appear right away. No card needed.",
+    title: "You approve the script",
+    text: "Read it first and ask for changes before anything is animated.",
   },
   {
-    icon: Clapperboard,
-    title: "Approve it, and it's yours",
-    text: "Read the script and ask for changes. Once you approve it, your narrated movie is ready within 24 hours, with a private link to share.",
+    title: "A keepsake to share",
+    text: "Your names in the credits, downloads to keep and a private link for family.",
   },
 ];
 
-function HowItWorks() {
+function Why() {
   return (
-    <Section id="how" kicker="How it works" title="From your story to your movie in four steps">
-      <ol className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        {STEPS.map((s, i) => (
-          <li key={s.title} className="rounded-2xl bg-paper p-5 ring-1 ring-line">
-            <div className="flex items-center gap-3">
-              <span className="grid size-10 place-items-center rounded-full bg-navy font-display text-lg font-semibold text-gold">
-                {i + 1}
-              </span>
-              <s.icon className="size-6 text-evergreen" aria-hidden />
-            </div>
-            <h3 className="mt-4 font-display text-xl font-semibold">{s.title}</h3>
-            <p className="mt-1 text-ink-soft">{s.text}</p>
-          </li>
+    <Section kicker="Why it's different" title="The most personal gift you can give" tone="green">
+      <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
+        {WHY.map((w) => (
+          <div key={w.title} className="border-t border-gold/50 pt-5 text-center">
+            <h3 className="font-display text-xl font-semibold text-gold">{w.title}</h3>
+            <p className="mt-2 text-cream/85">{w.text}</p>
+          </div>
         ))}
-      </ol>
-      <div className="mt-10 text-center">
-        <Cta />
       </div>
+      <div className="mx-auto mt-12 max-w-xl rounded-md border border-gold/50 bg-evergreen-deep px-5 py-8 text-center outline outline-1 -outline-offset-[10px] outline-gold/25 sm:mt-16 sm:py-10">
+        <p className="font-display text-gold italic">Starring</p>
+        <p className="mt-1 font-display text-2xl font-semibold sm:text-3xl">Matt · Jess · Butter</p>
+        <p className="mt-5 font-display text-gold italic">With love from</p>
+        <p className="mt-1 font-display text-2xl font-semibold sm:text-3xl">Matt</p>
+        <p className="mt-5 font-display text-lg text-cream/85 italic">
+          “Ten Christmases together, and every one has been better than the last…”
+        </p>
+      </div>
+      <p className="mx-auto mt-5 max-w-xl text-center text-cream/85">
+        Every movie ends with your names and a dedication from you. Add a letter and the narrator
+        reads it aloud.
+      </p>
     </Section>
   );
 }
@@ -411,7 +436,7 @@ function Reviews() {
 
 function ReviewCard({ r }: { r: ReviewView }) {
   return (
-    <li className="rounded-2xl bg-paper p-5 ring-1 ring-line">
+    <li className="rounded-2xl bg-white p-5 ring-1 ring-line">
       <div className="flex gap-0.5" aria-label={`${r.rating} out of 5 stars`}>
         {Array.from({ length: 5 }, (_, i) => (
           <Star
@@ -432,156 +457,111 @@ function ReviewCard({ r }: { r: ReviewView }) {
   );
 }
 
-function Dedication() {
-  return (
-    <Section kicker="The last scene" title="It ends with your dedication" dark>
-      <div className="grid items-center gap-8 md:grid-cols-2">
-        <div className="rounded-2xl bg-[#0e1320] p-8 text-center shadow-2xl ring-1 ring-white/10">
-          <p className="font-display text-sm text-gold italic">Starring</p>
-          <p className="mt-1 font-display text-2xl font-semibold">Matt · Jess · Butter</p>
-          <p className="mt-6 font-display text-sm text-gold italic">With love from</p>
-          <p className="mt-1 font-display text-2xl font-semibold">Matt</p>
-          <p className="mt-8 font-display text-cream/80 italic">
-            “Ten Christmases together, and every one has been better than the last…”
-          </p>
-        </div>
-        <div>
-          <p className="text-lg text-cream/85">
-            Your names roll in the end credits, with a dedication from you. Add a letter and it
-            appears on screen and is read aloud by the narrator. Add a song and it plays under the
-            credits, written about your family.
-          </p>
-          <ul className="mt-6 space-y-3 text-cream/85">
-            <li className="flex gap-3">
-              <Mail className="mt-0.5 size-5 shrink-0 text-gold" aria-hidden /> Your letter, read
-              aloud
-            </li>
-            <li className="flex gap-3">
-              <Music className="mt-0.5 size-5 shrink-0 text-gold" aria-hidden /> Your own song in
-              the end credits
-            </li>
-          </ul>
-        </div>
-      </div>
-    </Section>
-  );
-}
+const ADDON_LIST = [
+  { id: "song" as const, text: "An original song about your family, under the credits." },
+  { id: "picture_book" as const, text: "A printable book of your movie's scenes and story." },
+  { id: "letter" as const, text: "Your own words at the end, on screen and read aloud." },
+  { id: "bedtime_story" as const, text: "For kids' movies: a bedtime story starring your child." },
+];
 
 function Pricing() {
   return (
     <Section id="pricing" kicker="Pricing" title="One movie, three lengths">
-      <div className="grid gap-5 sm:grid-cols-3">
-        {LENGTHS.map((l, i) => (
-          <div
-            key={l.id}
-            className={`relative rounded-2xl p-6 text-center ring-1 ${i === 1 ? "bg-navy text-cream ring-navy" : "bg-paper ring-line"}`}
-          >
-            {i === 1 ? (
-              <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gold px-3 py-1 text-xs font-semibold text-navy">
-                Recommended
-              </span>
-            ) : null}
-            <p className="font-display text-4xl font-semibold">
-              {l.short[0]} <span className="text-xl">{l.short[1]}</span>
-            </p>
-            <p className="mt-3 text-3xl font-semibold tabular-nums">{formatPrice(l.cents)}</p>
-            <p className={`mt-2 text-sm ${i === 1 ? "text-cream/75" : "text-ink-soft"}`}>
-              {l.shots} animated scenes, narrated, with music. HD download.
-            </p>
-          </div>
-        ))}
+      <p className="-mt-4 text-center text-ink-soft sm:-mt-6">
+        One payment, no subscription. Preview free first.
+      </p>
+      <div className="mx-auto mt-10 grid max-w-5xl items-center gap-5 md:grid-cols-3">
+        {LENGTHS.map((l, i) => {
+          const rec = i === 1;
+          return (
+            <div
+              key={l.id}
+              className={`relative rounded-2xl px-5 text-center ${
+                rec
+                  ? "order-first bg-evergreen py-10 text-cream shadow-[0_30px_50px_-25px_rgba(0,0,0,0.6)] md:order-none md:py-12"
+                  : "bg-white py-8 ring-1 ring-line"
+              }`}
+            >
+              {rec ? (
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gold px-3.5 py-1 text-xs font-semibold whitespace-nowrap text-evergreen-deep">
+                  Recommended
+                </span>
+              ) : null}
+              <p className={`font-display text-xl ${rec ? "text-gold" : "text-evergreen"}`}>
+                {l.label}
+              </p>
+              <p
+                className={`mt-2 font-display font-semibold tabular-nums ${rec ? "text-5xl" : "text-4xl text-evergreen"}`}
+              >
+                {formatPrice(l.cents)}
+              </p>
+              <p className={`mt-2 text-sm ${rec ? "text-cream/80" : "text-ink-soft"}`}>
+                {l.shots} animated scenes, narrated, with music
+              </p>
+            </div>
+          );
+        })}
       </div>
-      <p className="mt-5 text-center text-sm text-ink-soft">
-        One payment, no subscription. See your characters and poster free first, and every movie has
-        a 14-day money-back guarantee.
+      <h3 className="mt-14 text-center font-display text-2xl font-semibold text-evergreen sm:mt-16 sm:text-3xl">
+        Make it even more personal
+      </h3>
+      <ul className="mx-auto mt-6 grid max-w-5xl gap-3 md:grid-cols-2">
+        {ADDON_LIST.map((a) => (
+          <li
+            key={a.id}
+            className="flex items-center justify-between gap-4 rounded-xl bg-white px-5 py-4 ring-1 ring-line"
+          >
+            <span>
+              <span className="font-semibold">{ADDONS[a.id].label}</span>
+              <span className="block text-sm text-ink-soft">{a.text}</span>
+            </span>
+            <span className="font-semibold whitespace-nowrap text-evergreen tabular-nums">
+              +{formatPrice(ADDONS[a.id].cents)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 text-center text-sm text-ink-soft">
+        Song, picture book and letter together: {formatPrice(ADDONS.bundle.cents)} (save{" "}
+        {formatPrice(BUNDLE_SAVING_CENTS)}). Every movie comes with a printable stocking card.
       </p>
     </Section>
   );
 }
 
-function Addons() {
-  const items = [
-    {
-      icon: Music,
-      id: "song" as const,
-      text: "An original song about your family, playing under the credits.",
-    },
-    {
-      icon: BookOpen,
-      id: "picture_book" as const,
-      text: "A printable picture book of your movie: its scenes and its story.",
-    },
-    {
-      icon: Mail,
-      id: "letter" as const,
-      text: "Your own words at the end, on screen and read aloud.",
-    },
-    {
-      icon: Moon,
-      id: "bedtime_story" as const,
-      text: "For kids' movies: a longer bedtime story starring your child, as audio.",
-    },
-  ];
+function Guarantee() {
   return (
-    <section className="px-5 pb-16 sm:pb-24">
-      <div className="mx-auto max-w-5xl">
-        <h2 className="text-center font-display text-2xl font-semibold sm:text-3xl">
-          Make it even more personal
+    <section className="bg-cream-deep px-5 py-14 text-center sm:py-20">
+      <div className="mx-auto max-w-2xl">
+        <ShieldCheck className="mx-auto size-11 text-evergreen" strokeWidth={1.6} aria-hidden />
+        <h2 className="mt-3 font-display text-3xl font-semibold text-evergreen sm:text-4xl">
+          14-day money-back guarantee
         </h2>
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2">
-          {items.map((a) => (
-            <li key={a.id} className="flex gap-4 rounded-2xl bg-paper p-5 ring-1 ring-line">
-              <a.icon className="size-7 shrink-0 text-evergreen" aria-hidden />
-              <div>
-                <p className="font-semibold">
-                  {ADDONS[a.id].label}{" "}
-                  <span className="font-normal text-ink-soft tabular-nums">
-                    +{formatPrice(ADDONS[a.id].cents)}
-                  </span>
-                </p>
-                <p className="text-sm text-ink-soft">{a.text}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-4 text-center text-sm text-ink-soft">
-          Song, picture book and letter together: {formatPrice(ADDONS.bundle.cents)} (save{" "}
-          {formatPrice(BUNDLE_SAVING_CENTS)}). Every movie comes with a printable stocking card with
-          a QR code to watch it.
+        <p className="mt-3 text-ink-soft sm:text-lg">
+          If your movie isn't what you hoped for, tell us within 14 days of delivery and we'll
+          refund you in full. No forms, no fuss.
+        </p>
+        <Cta tone="green" className="mt-8 w-full max-w-xs sm:w-auto sm:max-w-none" />
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-sm text-ink-soft">
+          <Lock className="size-3.5" aria-hidden /> Secure checkout by Stripe · Visa, Mastercard,
+          Amex, Apple Pay, Google Pay
         </p>
       </div>
     </section>
   );
 }
 
-function Guarantee() {
-  const badges = ["Visa", "Mastercard", "American Express", "Apple Pay", "Google Pay"];
+/** Phones only: the call to action stays in reach while scrolling. */
+function MobileBar() {
   return (
-    <section className="bg-cream-deep px-5 py-16">
-      <div className="mx-auto max-w-3xl text-center">
-        <ShieldCheck className="mx-auto size-12 text-evergreen" aria-hidden />
-        <h2 className="mt-3 font-display text-3xl font-semibold">14-day money-back guarantee</h2>
-        <p className="mt-3 text-ink-soft">
-          If your movie isn't what you hoped for, tell us within 14 days of delivery and we'll
-          refund you in full. No forms, no fuss.
-        </p>
-        <Cta className="mt-8" />
-        <p className="mt-2 text-sm text-ink-soft">Free preview, no card needed</p>
-        <div className="mt-10 flex flex-wrap items-center justify-center gap-2">
-          {badges.map((b) => (
-            <span
-              key={b}
-              className="rounded-lg bg-paper px-3 py-1.5 text-xs font-semibold text-ink-soft ring-1 ring-line"
-            >
-              {b}
-            </span>
-          ))}
-        </div>
-        <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-ink-soft">
-          <Lock className="size-3.5" aria-hidden /> Secure checkout by Stripe. We never see your
-          card.
-        </p>
-      </div>
-    </section>
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-cream/95 px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-10px_24px_-12px_rgba(0,0,0,0.3)] backdrop-blur sm:hidden">
+      <Link
+        to="/create"
+        className="flex min-h-13 items-center justify-center rounded-full bg-evergreen text-lg font-semibold text-cream"
+      >
+        Start my free preview
+      </Link>
+      <p className="mt-1 text-center text-xs text-ink-soft">Free preview · no card needed</p>
+    </div>
   );
 }

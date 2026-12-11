@@ -7,8 +7,8 @@ import { consent } from "@/lib/consent";
 export function Footer() {
   const link = "hover:text-cream underline-offset-4 hover:underline";
   return (
-    <footer className="bg-navy px-6 py-10 text-sm text-cream/70">
-      <div className="mx-auto flex max-w-5xl flex-col items-center gap-5 sm:flex-row sm:justify-between">
+    <footer className="border-t border-gold/30 bg-evergreen-deep px-6 py-12 text-sm text-cream/70">
+      <div className="mx-auto flex max-w-5xl flex-col items-center gap-5">
         <Logo className="w-20 text-gold" />
         <nav className="flex flex-wrap justify-center gap-x-5 gap-y-2">
           <Link to="/help" className={link}>
