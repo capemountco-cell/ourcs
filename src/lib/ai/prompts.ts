@@ -1,7 +1,7 @@
 // Prompt text for the story, character and poster calls. Pure; see docs/flow-spec.md §9
 // for the target look.
 
-import { branchOf } from "../funnel/answers";
+import { branchOf, grandkidsCount } from "../funnel/answers";
 import type { Answers } from "../funnel/types";
 import { characterBrief, displayName, posterTitle, storyBrief, type CastMember } from "./brief";
 
@@ -110,7 +110,9 @@ export function storyPrompt(answers: Answers, cast: CastMember[]) {
     branch === "partner"
       ? "a couple, as a gift from one partner to the other"
       : branch === "grandchild"
-        ? "a grandchild, as a gift from their grandparents"
+        ? grandkidsCount(answers) > 1
+          ? `${grandkidsCount(answers)} grandchildren, as a gift from their grandparents`
+          : "a grandchild, as a gift from their grandparents"
         : "a child, as a gift from their parent";
   const castLines = cast.map(
     (c) => `- ${displayName(answers, c.person)}: ${characterBrief(answers, c.person)}`,

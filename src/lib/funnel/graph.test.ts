@@ -11,6 +11,7 @@ import {
   resolvePath,
   resolveText,
 } from "./graph";
+import { kidsCount, peopleOf } from "./answers";
 import type { Answers } from "./types";
 
 const own = () => true;
@@ -156,6 +157,7 @@ describe("funnel graph", () => {
     const { answers, seen } = walk([
       ["who_for", sel("grandchild")],
       ["g_from", sel("both")],
+      ["g_count", sel("3")],
       ["g_occasion", sel("christmas")],
       ["g_age", sel("6_7")],
       ["g_setting", sel("pirates")],
@@ -167,8 +169,7 @@ describe("funnel graph", () => {
         { kind: "photos", photos: { child: "a", grandma: "b", grandpa: "c" }, consent: true },
       ],
       ["g_child_name", { kind: "text", text: "Leo" }],
-      ["g_extras", { kind: "multi", values: ["kids"] }],
-      ["g_x_kids_count", sel("2")],
+      ["g_extras", { kind: "multi", values: ["none"] }],
       ["g_x_names", { kind: "fields", values: { "names.kids.0": "Ada", "names.kids.1": "Ben" } }],
       ["g_x_kids_photos", { kind: "photos", photos: { kid_0: "k0", kid_1: null }, consent: true }],
       [
@@ -191,15 +192,21 @@ describe("funnel graph", () => {
         { kind: "fields", values: { "names.grandma": "Nana", "names.grandpa": "Pops" } },
       ],
     ]);
-    expect(seen.slice(1, 5)).toEqual([
+    expect(seen.slice(1, 6)).toEqual([
       ["g_from", "2/16 13%"],
+      ["g_count", "2/16 16%"],
       ["g_occasion", "3/16 19%"],
       ["g_age", "4/16 25%"],
       ["g_setting", "5/16 31%"],
     ]);
     expect(resolveText(getNode("g_loves_animals")?.heading, makeCtx(answers))).toBe(
-      "Which animal does your grandchild love most?",
+      "Which animal do your grandchildren love most?",
     );
+    expect(resolveText(getNode("g_age")?.heading, makeCtx(answers))).toBe(
+      "How old is your oldest grandchild?",
+    );
+    expect(peopleOf(answers)).toEqual(["child", "grandma", "grandpa", "kid_0", "kid_1"]);
+    expect(kidsCount(answers)).toBe(2);
     expect(resolvePath(answers).current).toBe("g_gen_characters");
     expect(progressOf("g_gen_characters", answers).step).toBe(14);
   });

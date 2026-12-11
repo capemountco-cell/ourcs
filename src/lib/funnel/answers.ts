@@ -37,7 +37,21 @@ export function extrasOf(answers: Answers): string[] {
 
 export const MAX_KIDS = 6;
 
+/**
+ * Grandchild branch: how many grandchildren star in the movie (1 to MAX_KIDS). The oldest
+ * is the main "child"; the others are kid_0, kid_1, ... Other branches: always 1.
+ */
+export function grandkidsCount(answers: Answers): number {
+  if (branchOf(answers) !== "grandchild") return 1;
+  const n = Number(choiceValue(answers, "grandkids.count") ?? 1);
+  return Number.isFinite(n) ? Math.max(1, Math.min(MAX_KIDS, Math.floor(n))) : 1;
+}
+
+/** Children beyond the main one: extra grandchildren, or kids picked under "Who else". */
 export function kidsCount(answers: Answers): number {
+  // Grandchild drafts from before the count step still use the "Who else" kids.
+  if (branchOf(answers) === "grandchild" && has(answers, "grandkids.count"))
+    return grandkidsCount(answers) - 1;
   if (!extrasOf(answers).includes("kids")) return 0;
   const n = Number(choiceValue(answers, "kids.count") ?? 0);
   return Number.isFinite(n) ? Math.max(0, Math.min(MAX_KIDS, n)) : 0;

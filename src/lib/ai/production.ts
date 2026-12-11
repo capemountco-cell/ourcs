@@ -2,14 +2,16 @@
 // song, bedtime story) and the pre-purchase hero still. Pure, so it is unit-tested and
 // shared by the edge function and the acceptance script.
 
-import { branchOf, peopleOf } from "../funnel/answers";
+import { branchOf, grandkidsCount, peopleOf } from "../funnel/answers";
 import type { Answers } from "../funnel/types";
 import { LENGTHS, type Length } from "../pricing";
 import {
   castOf,
   characterBrief,
   displayName,
+  joinNames,
   posterTitle,
+  starsOf,
   storyBrief,
   type CastMember,
 } from "./brief";
@@ -344,7 +346,9 @@ function who(answers: Answers) {
   return b === "partner"
     ? "A gift from one partner to the other."
     : b === "grandchild"
-      ? "A gift from grandparents to their grandchild."
+      ? grandkidsCount(answers) > 1
+        ? `A gift from grandparents to their ${grandkidsCount(answers)} grandchildren, who all star.`
+        : "A gift from grandparents to their grandchild."
       : "A gift from a parent to their child.";
 }
 
@@ -508,7 +512,7 @@ export const BEDTIME_SCHEMA = {
 } as const;
 
 export function bedtimePrompt(answers: Answers, synopsis: string | null) {
-  const child = peopleOf(answers).includes("child") ? displayName(answers, "child") : "the child";
+  const child = peopleOf(answers).includes("child") ? joinNames(starsOf(answers)) : "the child";
   return {
     instructions:
       "You write calm, cosy bedtime stories to be read aloud to a child at Christmas. Slow " +

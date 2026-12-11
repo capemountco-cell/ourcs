@@ -5,7 +5,9 @@
 import {
   branchOf,
   choiceValue,
+  extrasOf,
   getAt,
+  grandkidsCount,
   kidsCount,
   MAX_KIDS,
   peopleOf,
@@ -247,11 +249,10 @@ function addExtras(P: string, branch: Branch, stepIndex: number, after: string) 
   const chain = (a: Answers): string[] => {
     const pets = petsOf(a);
     const kids = kidsCount(a);
-    const hasKids =
-      getAt(a, "extras") instanceof Array && (getAt(a, "extras") as string[]).includes("kids");
+    const pickedKids = branch !== "grandchild" && extrasOf(a).includes("kids");
     const l: string[] = [];
-    if (hasKids) l.push(`${P}x_kids_count`);
-    if (pets.length || hasKids) l.push(`${P}x_names`);
+    if (pickedKids) l.push(`${P}x_kids_count`);
+    if (pets.length || pickedKids || kids > 0) l.push(`${P}x_names`);
     if (pets.includes("dog")) l.push(`${P}x_dog_breed`, `${P}x_dog_coat`);
     if (pets.includes("cat")) l.push(`${P}x_cat_breed`, `${P}x_cat_coat`);
     if (kids > 0) {
@@ -270,10 +271,13 @@ function addExtras(P: string, branch: Branch, stepIndex: number, after: string) 
     heading: "Who else has to be in the movie?",
     sub: "Pick as many as you like.",
     writes: "extras",
+    // Grandchildren are counted up front, so that branch has no "Kids" pick.
     options: [
       { id: "dog", label: "A dog", icon: "Dog" },
       { id: "cat", label: "A cat", icon: "Cat" },
-      { id: "kids", label: "Kids", icon: "Baby", note: "+ $4.90 per child" },
+      ...(branch === "grandchild"
+        ? []
+        : [{ id: "kids", label: "Kids", icon: "Baby", note: "+ $4.90 per child" }]),
       { id: "none", label: "No one else", icon: "Heart", exclusive: true },
     ],
     stepIndex,
@@ -307,7 +311,12 @@ function addExtras(P: string, branch: Branch, stepIndex: number, after: string) 
       for (let i = 0; i < kidsCount(answers); i++)
         f.push({
           key: `names.kids.${i}`,
-          label: kidsCount(answers) > 1 ? `Child ${i + 1}'s name` : "Child's name",
+          label:
+            branch === "grandchild"
+              ? `Grandchild ${i + 2}'s name`
+              : kidsCount(answers) > 1
+                ? `Child ${i + 1}'s name`
+                : "Child's name",
           maxLength: 40,
         });
       return f;
@@ -364,12 +373,19 @@ function addExtras(P: string, branch: Branch, stepIndex: number, after: string) 
     id: `${P}x_kids_photos`,
     branch,
     type: "photo_slots",
-    heading: "Add a photo of each child",
+    heading:
+      branch === "grandchild"
+        ? ({ answers }) =>
+            kidsCount(answers) > 1
+              ? "Add a photo of each of your other grandchildren"
+              : "Add a photo of your other grandchild"
+        : "Add a photo of each child",
     sub: "A clear photo where they're easy to see.",
     slots: ({ answers, name }) =>
       Array.from({ length: kidsCount(answers) }, (_, i) => ({
         person: `kid_${i}`,
-        label: name(`kids.${i}`) ?? `Child ${i + 1}`,
+        label:
+          name(`kids.${i}`) ?? (branch === "grandchild" ? `Grandchild ${i + 2}` : `Child ${i + 1}`),
       })),
     followupOf: parent,
     next: nx(`${P}x_kids_photos`),
@@ -950,6 +966,12 @@ function addKidBranch(B: "child" | "grandchild") {
   const word = B === "grandchild" ? "grandchild" : "child";
   const s0 = B === "grandchild" ? 1 : 0; // grandchild has the extra "from" step
   const kidWord = (t: string) => t.replace("your child", `your ${word}`);
+  // Several grandchildren: the questions are about all of them, or about the oldest.
+  const many = (a: Answers) => B === "grandchild" && grandkidsCount(a) > 1;
+  const kidsWord = (t: string) =>
+    t
+      .replace("does your child", "do your grandchildren")
+      .replace("your child", "your grandchildren");
 
   if (B === "grandchild") {
     add({
@@ -965,6 +987,21 @@ function addKidBranch(B: "child" | "grandchild") {
         ["grandpa", "From Grandpa"],
       ),
       stepIndex: 2,
+      next: to("g_count"),
+    });
+    // UNOBSERVED: how many grandchildren star. The oldest is the main character.
+    add({
+      id: "g_count",
+      branch: B,
+      type: "chip_grid",
+      heading: "How many grandchildren are in the movie?",
+      sub: "The first is included. Each extra grandchild is + $4.90.",
+      writes: "grandkids.count",
+      options: Array.from({ length: MAX_KIDS }, (_, i) => ({
+        id: String(i + 1),
+        label: String(i + 1),
+      })),
+      followupOf: "g_from",
       next: to("g_occasion"),
     });
   }
@@ -983,7 +1020,8 @@ function addKidBranch(B: "child" | "grandchild") {
     id: `${P}age`,
     branch: B,
     type: "chip_grid",
-    heading: `How old is your ${word}?`,
+    heading: ({ answers }) =>
+      many(answers) ? "How old is your oldest grandchild?" : `How old is your ${word}?`,
     writes: "child.age",
     options: AGES,
     stepIndex: 3 + s0,
@@ -993,7 +1031,10 @@ function addKidBranch(B: "child" | "grandchild") {
     id: `${P}setting`,
     branch: B,
     type: "image_select",
-    heading: `Where does your ${word}'s adventure take place?`,
+    heading: ({ answers }) =>
+      many(answers)
+        ? "Where does their adventure take place?"
+        : `Where does your ${word}'s adventure take place?`,
     writes: "setting",
     artGroup: "kid_setting",
     options: SETTINGS,
@@ -1004,7 +1045,10 @@ function addKidBranch(B: "child" | "grandchild") {
     id: `${P}loves`,
     branch: B,
     type: "image_select",
-    heading: `What does your ${word} love most right now?`,
+    heading: ({ answers }) =>
+      many(answers)
+        ? "What do your grandchildren love most right now?"
+        : `What does your ${word} love most right now?`,
     writes: "loves",
     artGroup: "kid_loves",
     writeOwn: true,
@@ -1020,7 +1064,7 @@ function addKidBranch(B: "child" | "grandchild") {
       id: `${P}loves_${id}`,
       branch: B,
       type: "icon_select",
-      heading: kidWord(heading),
+      heading: ({ answers }) => (many(answers) ? kidsWord(heading) : kidWord(heading)),
       writes: "loves_detail",
       options,
       writeOwn: true,
@@ -1033,7 +1077,10 @@ function addKidBranch(B: "child" | "grandchild") {
     id: `${P}gender`,
     branch: B,
     type: "icon_select",
-    heading: `Is your ${word} a boy or a girl?`,
+    heading: ({ answers }) =>
+      many(answers)
+        ? "Is your oldest grandchild a boy or a girl?"
+        : `Is your ${word} a boy or a girl?`,
     writes: "child.gender",
     writeOwn: true,
     options: opts(["boy", "A boy"], ["girl", "A girl"]),
@@ -1043,7 +1090,7 @@ function addKidBranch(B: "child" | "grandchild") {
   const slots = (a: Answers): PhotoSlot[] => {
     const people = peopleOf(a).filter((x) => !x.startsWith("kid_"));
     const label: Record<string, string> = {
-      child: `My ${word}`,
+      child: many(a) ? "My oldest grandchild" : `My ${word}`,
       me: "Me",
       grandma: "Grandma",
       grandpa: "Grandpa",
@@ -1056,7 +1103,12 @@ function addKidBranch(B: "child" | "grandchild") {
     B,
     7 + s0,
     slots,
-    B === "grandchild" ? "Show us photos of everyone" : "Show us photos of you two",
+    B === "grandchild"
+      ? ({ answers }) =>
+          many(answers)
+            ? "First, photos of your oldest grandchild and you"
+            : "Show us photos of everyone"
+      : "Show us photos of you two",
     `${P}child_name`,
   );
   add({
