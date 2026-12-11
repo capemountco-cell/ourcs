@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": [],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "noPropertyAccessFromIndexSignature": false,
+    "paths": {
+      "@/*": ["../src/*"],
+      "npm:@supabase/supabase-js@2": ["../node_modules/@supabase/supabase-js"]
+    }
+  },
+  "include": ["./**/*.ts", "../src/lib/**/*.ts"],
+  "exclude": ["../src/**/*.test.ts", "../src/lib/api.ts", "../src/lib/config.ts", "./dist"]
+}

@@ -8,6 +8,9 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "@fontsource-variable/fraunces/full.css";
+@import "@fontsource-variable/inter/index.css";
+@import "./styles/tokens.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -30,6 +33,21 @@
  */
 
 @theme inline {
+  --font-display: var(--brand-font-display);
+  --font-sans: var(--brand-font-sans);
+  --color-evergreen: var(--brand-evergreen);
+  --color-evergreen-deep: var(--brand-evergreen-deep);
+  --color-navy: var(--brand-navy);
+  --color-navy-soft: var(--brand-navy-soft);
+  --color-cream: var(--brand-cream);
+  --color-cream-deep: var(--brand-cream-deep);
+  --color-paper: var(--brand-paper);
+  --color-ink: var(--brand-ink);
+  --color-ink-soft: var(--brand-ink-soft);
+  --color-line: var(--brand-line);
+  --color-gold: var(--brand-gold);
+  --color-gold-deep: var(--brand-gold-deep);
+  --spacing-tap: var(--brand-tap);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -73,39 +91,40 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
+  /* shadcn variables, mapped onto the brand tokens in styles/tokens.css */
+  --radius: var(--brand-radius);
+  --background: var(--brand-cream);
+  --foreground: var(--brand-ink);
+  --card: var(--brand-paper);
+  --card-foreground: var(--brand-ink);
+  --popover: var(--brand-paper);
+  --popover-foreground: var(--brand-ink);
+  --primary: var(--brand-evergreen);
+  --primary-foreground: var(--brand-cream);
+  --secondary: var(--brand-cream-deep);
+  --secondary-foreground: var(--brand-ink);
+  --muted: var(--brand-cream-deep);
+  --muted-foreground: var(--brand-ink-soft);
+  --accent: var(--brand-gold);
+  --accent-foreground: var(--brand-navy);
+  --destructive: var(--brand-danger);
+  --destructive-foreground: var(--brand-paper);
+  --border: var(--brand-line);
+  --input: var(--brand-line);
+  --ring: var(--brand-gold-deep);
+  --chart-1: var(--brand-evergreen);
+  --chart-2: var(--brand-gold-deep);
+  --chart-3: var(--brand-navy-soft);
+  --chart-4: var(--brand-gold);
+  --chart-5: var(--brand-ink-soft);
+  --sidebar: var(--brand-paper);
+  --sidebar-foreground: var(--brand-ink);
+  --sidebar-primary: var(--brand-evergreen);
+  --sidebar-primary-foreground: var(--brand-cream);
+  --sidebar-accent: var(--brand-cream-deep);
+  --sidebar-accent-foreground: var(--brand-ink);
+  --sidebar-border: var(--brand-line);
+  --sidebar-ring: var(--brand-gold-deep);
 }
 
 .dark {
@@ -152,5 +171,156 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* Funnel: a selected answer settles in before auto-advancing. */
+@keyframes answer-pick {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(0.985);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.answer-picked {
+  animation: answer-pick 220ms ease-out;
+}
+
+/* Poster reveal: two curtain halves part. */
+@keyframes curtain-left {
+  to {
+    transform: translateX(-102%);
+  }
+}
+@keyframes curtain-right {
+  to {
+    transform: translateX(102%);
+  }
+}
+.curtain-open-left {
+  animation: curtain-left 1.4s cubic-bezier(0.7, 0, 0.2, 1) forwards;
+}
+.curtain-open-right {
+  animation: curtain-right 1.4s cubic-bezier(0.7, 0, 0.2, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answer-picked,
+  .curtain-open-left,
+  .curtain-open-right {
+    animation-duration: 1ms;
+  }
+}
+
+/* Landing hero only: soft snowfall (three drifting layers) and film grain. */
+.snowfall {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, rgb(255 255 255 / 0.9), transparent 60%),
+    radial-gradient(2px 2px at 140px 90px, rgb(255 255 255 / 0.7), transparent 60%),
+    radial-gradient(3px 3px at 80px 160px, rgb(255 255 255 / 0.8), transparent 60%),
+    radial-gradient(1.5px 1.5px at 200px 220px, rgb(255 255 255 / 0.6), transparent 60%),
+    radial-gradient(2.5px 2.5px at 260px 40px, rgb(255 255 255 / 0.75), transparent 60%);
+  background-size: 300px 300px;
+  animation: snow-fall 18s linear infinite;
+  opacity: 0.7;
+}
+.snowfall.far {
+  background-size: 180px 180px;
+  animation-duration: 30s;
+  opacity: 0.4;
+  filter: blur(0.5px);
+}
+.snowfall.near {
+  background-size: 460px 460px;
+  animation-duration: 12s;
+  opacity: 0.85;
+  filter: blur(0.8px);
+}
+@keyframes snow-fall {
+  from {
+    background-position:
+      0 0,
+      0 0,
+      0 0,
+      0 0,
+      0 0;
+  }
+  to {
+    background-position:
+      60px 300px,
+      -40px 300px,
+      30px 300px,
+      -20px 300px,
+      50px 300px;
+  }
+}
+.snowfall.near {
+  animation-name: snow-fall-near;
+}
+@keyframes snow-fall-near {
+  to {
+    background-position:
+      90px 460px,
+      -60px 460px,
+      40px 460px,
+      -30px 460px,
+      70px 460px;
+  }
+}
+.snowfall.far {
+  animation-name: snow-fall-far;
+}
+@keyframes snow-fall-far {
+  to {
+    background-position:
+      30px 180px,
+      -20px 180px,
+      15px 180px,
+      -10px 180px,
+      25px 180px;
+  }
+}
+.film-grain {
+  pointer-events: none;
+  position: absolute;
+  inset: -50%;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.55'/></svg>");
+  opacity: 0.09;
+  mix-blend-mode: overlay;
+  animation: grain 0.9s steps(6) infinite;
+}
+@keyframes grain {
+  0% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-3%, 2%);
+  }
+  40% {
+    transform: translate(2%, -4%);
+  }
+  60% {
+    transform: translate(-4%, -1%);
+  }
+  80% {
+    transform: translate(3%, 3%);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snowfall,
+  .film-grain {
+    animation: none;
   }
 }
