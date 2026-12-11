@@ -7,7 +7,13 @@
 // XMAS_GENERATION_MODE=mock keeps the stage 2 timeline for UI work without model calls.
 
 import { castOf, displayName, posterTitle } from "../../src/lib/ai/brief";
-import { models } from "../../src/lib/ai/models";
+import { costOf, models } from "../../src/lib/ai/models";
+import {
+  issueOf,
+  PHOTO_CHECK_INSTRUCTIONS,
+  photoCheckSchema,
+  type PhotoFindings,
+} from "../../src/lib/ai/photo-check";
 import type {
   AdjustRequest,
   CheckoutRequest,
@@ -16,6 +22,8 @@ import type {
   DraftState,
   GenerationStatus,
   LengthRequest,
+  PhotoCheckRequest,
+  PhotoCheckResponse,
   RetryRequest,
   StartRequest,
   UploadUrlRequest,
@@ -64,6 +72,7 @@ import {
   tick,
   webhookSigOk,
 } from "./pipeline";
+import { inspectImage } from "./openai";
 import type { Prediction } from "./replicate";
 import { requireKey, requireWorker } from "./worker-auth";
 const PREFIX: Record<string, string> = { partner: "p_", child: "c_", grandchild: "g_" };
@@ -567,6 +576,43 @@ const ROUTES: Record<string, Handler> = {
     const { data, error } = await db.storage.from(UPLOADS).createSignedUploadUrl(path);
     if (error || !data) throw error ?? new Error("no upload url");
     return { path, signedUrl: data.signedUrl };
+  },
+
+  /**
+   * Advice on one uploaded source photo: is it one clear face? Never blocks the customer, so
+   * any failure here answers "not checked".
+   */
+  "POST /photo-check": async (req, body: PhotoCheckRequest): Promise<PhotoCheckResponse> => {
+    const d = await loadDraft(req);
+    const path = body?.path ?? "";
+    if (!path.startsWith(`${d.id}/`) || path.includes("..") || path.split("/").length !== 3)
+      throw new HttpError(400, "bad_request", "Unknown photo");
+    await rateLimit(`photo-check:draft:${d.id}`, 60, 86400);
+    try {
+      const { data: image, error } = await db.storage.from(UPLOADS).download(path);
+      if (error || !image) throw error ?? new Error("photo missing");
+      const model = env("OPENAI_CHECK_MODEL") ?? models(env).text;
+      const call = await inspectImage<PhotoFindings>({
+        model,
+        instructions: PHOTO_CHECK_INSTRUCTIONS,
+        prompt: "Check this photo.",
+        image,
+        name: "photo_check",
+        schema: photoCheckSchema,
+      });
+      await db.from("xmas_costs").insert({
+        draft_id: d.id,
+        provider: "openai",
+        model: call.model,
+        units: (call.usage?.input_tokens ?? 0) + (call.usage?.output_tokens ?? 0),
+        unit: "tokens",
+        usd: Number(costOf(call.model, call.usage).toFixed(4)),
+      });
+      return { checked: true, issue: issueOf(call.value) };
+    } catch (e) {
+      console.warn(`photo-check ${path}: ${e instanceof Error ? e.message : e}`);
+      return { checked: false, issue: null };
+    }
   },
 
   "POST /generate/start": async (req, body: StartRequest) => {

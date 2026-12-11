@@ -133,6 +133,47 @@ export async function describePhoto(o: {
   return { value: text.trim(), model: j.model ?? o.model, usage: j.usage, ms };
 }
 
+/** JSON-schema structured output about one image. */
+export async function inspectImage<T>(o: {
+  model: string;
+  instructions: string;
+  prompt: string;
+  image: Blob;
+  name: string;
+  schema: object;
+}): Promise<Call<T>> {
+  const b64 = await toBase64(o.image);
+  const { j, ms } = await send(
+    "/responses",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        model: o.model,
+        instructions: o.instructions,
+        input: [
+          {
+            role: "user",
+            content: [
+              { type: "input_text", text: o.prompt },
+              {
+                type: "input_image",
+                image_url: `data:${o.image.type || "image/jpeg"};base64,${b64}`,
+                detail: "low",
+              },
+            ],
+          },
+        ],
+        text: { format: { type: "json_schema", name: o.name, strict: true, schema: o.schema } },
+      }),
+    },
+    30_000,
+  );
+  const { text, refusal } = outputText(j);
+  if (refusal) throw new Refusal(refusal);
+  return { value: JSON.parse(text) as T, model: j.model ?? o.model, usage: j.usage, ms };
+}
+
 type ImageOpts = { model: string; prompt: string; quality: string; size?: string };
 
 function imageOut(j: Reply, model: string, ms: number): Call<Uint8Array> {
