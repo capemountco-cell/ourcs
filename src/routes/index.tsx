@@ -179,10 +179,10 @@ const POSTERS = [
 
 function Hero() {
   return (
-    <section className="bg-evergreen px-5 pt-12 pb-14 text-center text-cream sm:pt-20 sm:pb-20">
-      <div className="mx-auto max-w-3xl">
+    <section className="bg-evergreen px-4 pt-12 pb-14 text-center text-cream sm:px-5 sm:pt-20 sm:pb-20">
+      <div className="mx-auto max-w-5xl">
         <Kicker light>The gift they'll watch every year</Kicker>
-        <h1 className="mt-4 font-display text-[2.75rem] leading-[1.04] font-semibold sm:text-6xl lg:text-7xl">
+        <h1 className="mt-4 font-display text-[clamp(1.2rem,6.6vw,4.5rem)] leading-[1.04] font-semibold whitespace-nowrap">
           Starring the people you love
         </h1>
         <Ornament className="mt-6" />

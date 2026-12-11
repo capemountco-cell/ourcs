@@ -1,7 +1,8 @@
 // Stripe over plain REST (no SDK): Checkout Sessions in payment mode, and webhook
-// signature checks. Keys live in the fillsign project's Supabase secrets: STRIPE_SECRET_KEY and
-// STRIPE_WEBHOOK_SECRET (live, shared with other apps on the account), overridden by
-// XMAS_STRIPE_SECRET_KEY / XMAS_STRIPE_WEBHOOK_SECRET when set (test mode).
+// signature checks. Keys live in the fillsign project's Supabase secrets: STRIPE_SECRET_KEY
+// (live, shared with other apps on the account), overridden by XMAS_STRIPE_SECRET_KEY when set
+// (test mode). XMAS_STRIPE_WEBHOOK_SECRET signs this app's own webhook endpoint (made with
+// POST /admin/stripe/webhook); STRIPE_WEBHOOK_SECRET is also accepted.
 
 import { env, HttpError } from "./db";
 
