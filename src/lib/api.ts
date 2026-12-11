@@ -89,7 +89,12 @@ export const api = {
   preview: (token: string) =>
     call<PreviewView>("GET", `/preview?token=${encodeURIComponent(token)}`),
   checkout: (token: string, length: string, addons: string[]) =>
-    call<CheckoutResponse>("POST", "/checkout", { token, length, addons }),
+    call<CheckoutResponse>(
+      "POST",
+      "/checkout",
+      { token, length, addons },
+      adminKey.get() ? { "x-admin-key": adminKey.get()! } : undefined,
+    ),
   order: (token: string) => call<OrderView>("GET", `/order?token=${encodeURIComponent(token)}`),
   revise: (token: string, requests: Record<string, string>) =>
     call<OrderView>("POST", "/order/revise", { token, requests }),
@@ -101,11 +106,14 @@ export const api = {
   sample: () => call<SampleView>("GET", "/sample"),
 };
 
-/** Owner-only admin calls; the key is typed in on /admin and kept for the tab only. */
+/**
+ * Owner-only admin calls; the key is typed in on /admin and kept on this device until
+ * "Sign out", so testing mode (free checkout) works in any tab of the owner's browser.
+ */
 export const adminKey = {
-  get: () => (typeof sessionStorage === "undefined" ? null : sessionStorage.getItem("xmas_admin")),
-  set: (k: string) => sessionStorage.setItem("xmas_admin", k),
-  clear: () => sessionStorage.removeItem("xmas_admin"),
+  get: () => (typeof localStorage === "undefined" ? null : localStorage.getItem("xmas_admin")),
+  set: (k: string) => localStorage.setItem("xmas_admin", k),
+  clear: () => localStorage.removeItem("xmas_admin"),
 };
 const admin = <T>(method: "GET" | "POST", path: string, body?: unknown) =>
   call<T>(method, path, body, { "x-admin-key": adminKey.get() ?? "" });
@@ -125,6 +133,9 @@ export const adminApi = {
       addons,
     }),
   setSample: (orderId: string) => admin<{ ok: true }>("POST", "/admin/sample", { orderId }),
+  settings: () => admin<{ freeOrdersLeft: number }>("GET", "/admin/settings"),
+  setFreeOrders: (freeOrders: number) =>
+    admin<{ freeOrdersLeft: number }>("POST", "/admin/settings", { freeOrders }),
 };
 
 /** Shrink and re-encode a photo in the browser (also drops EXIF/GPS), then PUT it to storage. */

@@ -45,11 +45,13 @@ import {
 import {
   approve,
   checkout,
+  freeOrdersLeft,
   orderView,
   preview,
   publicReviews,
   review,
   revise,
+  setFreeOrders,
   share,
   webhook,
 } from "./orders";
@@ -766,6 +768,14 @@ const ROUTES: Record<string, Handler> = {
   "POST /admin/stripe/webhook": async (req) => {
     requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
     return adminStripeWebhook();
+  },
+  "GET /admin/settings": async (req) => {
+    requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
+    return { freeOrdersLeft: await freeOrdersLeft() };
+  },
+  "POST /admin/settings": async (req, body) => {
+    requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
+    return setFreeOrders(body?.freeOrders);
   },
   "POST /admin/remake": async (req, body) => {
     requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");

@@ -352,3 +352,26 @@ alter table public.xmas_shots
   add column if not exists lighting text not null default '',
   add column if not exists performance text not null default '',
   add column if not exists energy smallint not null default 3 check (energy between 1 and 5);
+
+-- migration xmas_settings_free_orders (2026-12-11)
+-- Owner settings. free_orders_left: while above 0, a checkout from a browser signed in
+-- to /admin skips Stripe and makes a comped order (testing mode); each one takes one.
+create table if not exists public.xmas_settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.xmas_settings enable row level security;
+insert into public.xmas_settings (key, value) values ('free_orders_left', '3'::jsonb)
+  on conflict (key) do nothing;
+create or replace function public.xmas_take_free_order() returns boolean
+language plpgsql security definer set search_path = public as $$
+declare left_now int;
+begin
+  update xmas_settings
+     set value = to_jsonb((value)::int - 1), updated_at = now()
+   where key = 'free_orders_left' and (value)::int > 0
+  returning (value)::int into left_now;
+  return found;
+end $$;
+revoke all on function public.xmas_take_free_order() from public, anon, authenticated;
