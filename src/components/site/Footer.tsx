@@ -29,8 +29,8 @@ export function Footer() {
         </nav>
       </div>
       <p className="mt-6 text-center text-xs text-cream/50">
-        © {new Date().getFullYear()} {BRAND_NAME}. Examples on this site are illustrations, not
-        customers.
+        © {new Date().getFullYear()} {BRAND_NAME}. Movies, posters and characters shown are
+        examples.
       </p>
     </footer>
   );
