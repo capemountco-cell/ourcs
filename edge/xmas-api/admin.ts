@@ -307,3 +307,84 @@ export async function adminExport(orderId: unknown) {
   }
   return { files };
 }
+
+// ----------------------------------------------------------------------------- stripe check
+
+const NEEDED_EVENTS = [
+  "checkout.session.completed",
+  "checkout.session.async_payment_succeeded",
+  "checkout.session.async_payment_failed",
+  "charge.refunded",
+];
+
+/**
+ * Is Stripe wired to this app? Checks that the key works and that a webhook endpoint
+ * points at this function with the events the order flow needs. Returns no secrets.
+ */
+export async function adminStripe() {
+  const { env } = await import("./db");
+  const { stripe } = await import("./stripe");
+  const testMode = !!env("XMAS_STRIPE_SECRET_KEY");
+  const key = env("XMAS_STRIPE_SECRET_KEY") ?? env("STRIPE_SECRET_KEY") ?? "";
+  const ours = `${env("SUPABASE_URL")}/functions/v1/xmas-api/stripe/webhook`;
+  type Endpoint = {
+    id: string;
+    url: string;
+    status: string;
+    livemode: boolean;
+    enabled_events: string[];
+  };
+  const list = await stripe<{ data: Endpoint[] }>("GET", "/webhook_endpoints?limit=100");
+  const endpoints = list.data.map((e) => {
+    const all = e.enabled_events.includes("*");
+    return {
+      id: e.id,
+      url: e.url,
+      status: e.status,
+      livemode: e.livemode,
+      ours: e.url === ours,
+      missingEvents: all ? [] : NEEDED_EVENTS.filter((n) => !e.enabled_events.includes(n)),
+    };
+  });
+  const mine = endpoints.filter((e) => e.ours && e.status === "enabled");
+  return {
+    keyMode: key.startsWith("sk_live") || key.startsWith("rk_live") ? "live" : "test",
+    usingTestOverride: testMode,
+    webhookUrl: ours,
+    webhookSecretsSet: {
+      STRIPE_WEBHOOK_SECRET: !!env("STRIPE_WEBHOOK_SECRET"),
+      XMAS_STRIPE_WEBHOOK_SECRET: !!env("XMAS_STRIPE_WEBHOOK_SECRET"),
+    },
+    ready: mine.length > 0 && mine.every((e) => e.missingEvents.length === 0),
+    endpoints: endpoints.map(({ id, url, status, livemode, ours: o, missingEvents }) => ({
+      id,
+      // Other apps share this Stripe account: show only the host of their endpoints.
+      url: o ? url : new URL(url).host,
+      status,
+      livemode,
+      ours: o,
+      missingEvents: o ? missingEvents : undefined,
+    })),
+  };
+}
+
+/**
+ * Creates this app's own webhook endpoint in Stripe (refuses if one exists). Stripe shows
+ * the signing secret only now: the caller stores it as XMAS_STRIPE_WEBHOOK_SECRET.
+ */
+export async function adminStripeWebhook() {
+  const { env } = await import("./db");
+  const { stripe } = await import("./stripe");
+  const url = `${env("SUPABASE_URL")}/functions/v1/xmas-api/stripe/webhook`;
+  type Endpoint = { id: string; url: string; secret?: string };
+  const list = await stripe<{ data: Endpoint[] }>("GET", "/webhook_endpoints?limit=100");
+  if (list.data.some((e) => e.url === url))
+    throw new HttpError(409, "exists", "A webhook for this app already exists in Stripe.");
+  const e = await stripe<Endpoint>("POST", "/webhook_endpoints", {
+    url,
+    enabled_events: NEEDED_EVENTS,
+    description: "Our Christmas Story (xmas-api on fillsign)",
+    metadata: { app: "xmas" },
+  });
+  return { id: e.id, secret: e.secret };
+}

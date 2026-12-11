@@ -28,6 +28,8 @@ import { db, env, HttpError, MODE, UPLOADS } from "./db";
 import { afterCharacter, createJobs, createPosterJob, pump, realStatus, requeue } from "./jobs";
 import {
   adminExport,
+  adminStripe,
+  adminStripeWebhook,
   adminModerate,
   adminOrder,
   adminOrders,
@@ -752,6 +754,14 @@ const ROUTES: Record<string, Handler> = {
   "POST /admin/rerun": async (req, body) => {
     requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
     return adminRerun(body?.jobId);
+  },
+  "GET /admin/stripe": async (req) => {
+    requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
+    return adminStripe();
+  },
+  "POST /admin/stripe/webhook": async (req) => {
+    requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
+    return adminStripeWebhook();
   },
   "GET /admin/export": async (req) => {
     requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
