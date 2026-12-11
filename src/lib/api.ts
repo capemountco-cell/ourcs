@@ -107,7 +107,7 @@ export const api = {
 };
 
 /**
- * Owner-only admin calls; the key is typed in on /admin and kept on this device until
+ * Owner-only admin calls; the key is typed in on /aaravos and kept on this device until
  * "Sign out", so testing mode (free checkout) works in any tab of the owner's browser.
  */
 export const adminKey = {

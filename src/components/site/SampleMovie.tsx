@@ -3,7 +3,7 @@ import { Film } from "lucide-react";
 
 import { api } from "@/lib/api";
 
-/** The sample movie chosen in /admin. Shows a still poster until one is set. */
+/** The sample movie chosen in /aaravos. Shows a still poster until one is set. */
 export function SampleMovie({
   fallbackPoster,
   still,

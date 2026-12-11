@@ -628,7 +628,7 @@ localStorage still resumes the funnel on the same device.
 - **Delivery.** `/o/[token]` shows the player, downloads (fresh signed links each visit), the share link and
   a review form (delivered orders only, moderated, pending until approved in admin). `/s/[token]` plays
   the movie only.
-- **Admin** `/admin`: owner key (`XMAS_ADMIN_KEY`) typed in and kept for the tab. Orders with status,
+- **Admin** `/aaravos`: owner key (`XMAS_ADMIN_KEY`) typed in and kept on the device. Orders with status,
   cost (all OpenAI/Replicate calls are logged in `xmas_costs`), lateness (>20 h since approval), failed
   jobs, Stripe payment link (refunds there), per-step jobs with rerun, review moderation, "use as
   landing-page sample", and comped test orders (`POST /admin/test-order`).

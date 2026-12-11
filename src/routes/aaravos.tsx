@@ -7,13 +7,13 @@ import { adminApi, adminKey, ApiFailure } from "@/lib/api";
 import type { AdminJob, AdminOrderRow } from "@/lib/api-types";
 import { formatPrice } from "@/lib/pricing";
 
-export const Route = createFileRoute("/admin")({
+export const Route = createFileRoute("/aaravos")({
   head: () => ({ meta: [{ title: "Admin" }, { name: "robots", content: "noindex, nofollow" }] }),
   component: AdminPage,
 });
 
 // Owner only: every call carries the admin key (XMAS_ADMIN_KEY on the server), kept in
-// sessionStorage for this tab. Nothing here is reachable without it.
+// localStorage on this device. Nothing here is reachable without it.
 function AdminPage() {
   const [key, setKey] = useState<string | null>(null);
   useEffect(() => setKey(adminKey.get()), []);
