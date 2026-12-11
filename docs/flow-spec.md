@@ -563,8 +563,8 @@ localStorage still resumes the funnel on the same device.
 
 - Brand **Our Christmas Story**, domain `https://ourchristmasstory.org` (`src/lib/brand.ts`).
   The hand-lettered wordmark is `public/brand/logo.png`, an alpha mask drawn by `<Logo>` in the
-  current text colour. Favicons are gold on navy (`favicon.ico`, `apple-touch-icon.png`,
-  `brand/icon-*.png`).
+  current text colour. Icons are gold on navy: the full wordmark for `apple-touch-icon.png` and
+  `brand/icon-*.png`, the crown alone for `favicon.ico` (the script is unreadable at 16–32px).
 - **Orders are link-only, like the preview.** We send no email of our own (no receipt, "script ready"
   or "movie delivered" mail). After checkout the buyer lands on their order page, which shows the
   status and later the script review and the movie; the page repeats the "keep this link" box. Stripe
