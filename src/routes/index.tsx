@@ -64,7 +64,7 @@ function Landing() {
     <div className="bg-cream pb-24 text-ink sm:pb-0">
       <Header />
       <Hero />
-      <Sample />
+      <Posters />
       <HowItWorks />
       <BeforeAfter />
       <Why />
@@ -156,42 +156,34 @@ function Header() {
   );
 }
 
-const POSTERS = [
-  {
-    src: "/examples/poster-child.webp",
-    alt: "Example poster of a child's Christmas movie",
-    caption: "For the little ones",
-    side: "-rotate-3",
-  },
-  {
-    src: "/examples/poster-couple.webp",
-    alt: "Example poster: Matt & Jess, Love Glides Home for Christmas",
-    caption: "For the two of you",
-    side: "",
-  },
-  {
-    src: "/examples/scene-fireplace.webp",
-    alt: "Example scene by the fireplace",
-    caption: "For the whole family",
-    side: "rotate-3",
-  },
-];
-
+/** Above the fold: the promise, then the movie itself, then the call to action. */
 function Hero() {
   return (
-    <section className="bg-evergreen px-4 pt-12 pb-14 text-center text-cream sm:px-5 sm:pt-20 sm:pb-20">
+    <section
+      id="sample"
+      className="scroll-mt-20 bg-evergreen px-4 pt-7 pb-12 text-center text-cream sm:px-5 sm:pt-12 sm:pb-16"
+    >
       <div className="mx-auto max-w-5xl">
         <Kicker light>The gift they'll watch every year</Kicker>
-        <h1 className="mt-4 font-display text-[clamp(1.2rem,6.6vw,4.5rem)] leading-[1.04] font-semibold whitespace-nowrap">
+        <h1 className="mt-3 font-display text-[clamp(1.2rem,6.6vw,4.5rem)] leading-[1.04] font-semibold whitespace-nowrap">
           Starring the people you love
         </h1>
-        <Ornament className="mt-6" />
-        <p className="mx-auto mt-6 max-w-xl text-lg text-cream/85 sm:text-xl">
-          Answer a few questions and add a photo or two. We turn your family into animated
-          characters and write a narrated Christmas movie from your memories, traditions and inside
-          jokes.
+        <p className="mx-auto mt-3 max-w-2xl text-base text-cream/90 sm:mt-4 sm:text-xl">
+          An animated Christmas movie made from{" "}
+          <span className="font-semibold text-gold">
+            your names, your memories and your inside jokes.
+          </span>
         </p>
-        <div className="mt-8 flex flex-col items-center gap-4">
+        <div className="mx-auto mt-5 max-w-3xl rounded-2xl ring-1 ring-gold/40 md:max-w-[min(48rem,calc((100svh_-_30rem)*1.778))] shadow-[0_30px_70px_-25px_rgba(0,0,0,0.7)] sm:mt-8">
+          <SampleMovie
+            still="/examples/scene-fireplace.webp"
+            fallbackPoster="/examples/scene-fireplace.webp"
+          />
+        </div>
+        <p className="mt-3 font-display text-sm text-cream/75 italic sm:text-base">
+          Press play: Matt &amp; Jess, ten Christmases in.
+        </p>
+        <div className="mt-6 flex flex-col items-center gap-3 sm:mt-8 sm:gap-4">
           <Cta className="w-full max-w-xs sm:w-auto sm:max-w-none" />
           <ul className="flex flex-wrap justify-center gap-x-6 gap-y-1.5 text-sm text-cream/85 sm:text-base">
             {[
@@ -210,11 +202,51 @@ function Hero() {
           </p>
         </div>
       </div>
-      <div className="mx-auto mt-12 flex max-w-5xl items-center justify-center gap-4 sm:mt-16 lg:gap-10">
+    </section>
+  );
+}
+
+const POSTERS = [
+  {
+    src: "/examples/poster-child.webp",
+    alt: "Movie poster: Mia's Christmas, Dragons, Fire Trucks, Christmas!",
+    caption: "For the little ones",
+    side: "-rotate-3",
+  },
+  {
+    src: "/examples/poster-couple.webp",
+    alt: "Movie poster: Matt & Jess, Love Glides Home for Christmas",
+    caption: "For the two of you",
+    side: "",
+  },
+  {
+    src: "/examples/scene-fireplace.webp",
+    alt: "A scene by the fireplace",
+    caption: "For the whole family",
+    side: "rotate-3",
+  },
+];
+
+/** Right below the fold: the free poster, which is where every order starts. */
+function Posters() {
+  return (
+    <section className="bg-evergreen-deep px-5 py-14 text-center text-cream sm:py-20">
+      <div className="mx-auto max-w-3xl">
+        <Kicker light>Free before you pay</Kicker>
+        <h2 className="mt-2 font-display text-3xl leading-tight font-semibold sm:text-5xl">
+          Your movie poster, in minutes
+        </h2>
+        <Ornament className="mt-5" />
+        <p className="mx-auto mt-5 max-w-xl text-cream/85 sm:text-lg">
+          Tell us your story and add a photo or two. Your animated characters and your own movie
+          poster appear right away, drawn from your answers. Love it? Then we make the movie.
+        </p>
+      </div>
+      <div className="mx-auto mt-10 flex max-w-5xl items-center justify-center gap-4 sm:mt-14 lg:gap-10">
         {POSTERS.map((p) => (
           <figure
             key={p.src}
-            className={`rounded-md bg-cream p-3 pb-3.5 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.55)] ${
+            className={`rounded-md bg-cream p-3 pb-3.5 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.6)] ${
               p.side
                 ? `hidden w-[27%] md:block ${p.side}`
                 : "relative z-10 w-[72%] max-w-[340px] md:w-[38%]"
@@ -224,8 +256,7 @@ function Hero() {
               src={p.src}
               alt={p.alt}
               className="aspect-[2/3] w-full rounded-sm object-cover"
-              loading={p.side ? "lazy" : "eager"}
-              {...(p.side ? {} : { fetchPriority: "high" as const })}
+              loading="lazy"
             />
             <figcaption className="mt-2 font-display text-sm text-ink-soft italic">
               {p.caption}
@@ -233,6 +264,9 @@ function Hero() {
           </figure>
         ))}
       </div>
+      <Cta className="mt-10 w-full max-w-xs sm:mt-14 sm:w-auto sm:max-w-none">
+        See my poster free
+      </Cta>
     </section>
   );
 }
@@ -265,24 +299,6 @@ function Section({
         <div className="mt-8 sm:mt-12">{children}</div>
       </div>
     </section>
-  );
-}
-
-function Sample() {
-  return (
-    <Section id="sample" kicker="Watch a sample" title="See what yours could look like">
-      <div className="mx-auto max-w-4xl rounded-2xl border-4 border-white shadow-[0_30px_60px_-30px_rgba(0,0,0,0.5)] sm:border-[6px]">
-        <SampleMovie
-          still="/examples/scene-fireplace.webp"
-          fallbackPoster="/examples/scene-fireplace.webp"
-          className="rounded-xl"
-        />
-      </div>
-      <p className="mx-auto mt-4 max-w-2xl text-center text-sm text-ink-soft">
-        An example movie, made with AI-generated people. Yours is written from your answers: your
-        names, your memories, your inside jokes.
-      </p>
-    </Section>
   );
 }
 
@@ -365,8 +381,8 @@ function BeforeAfter() {
           </figure>
         ))}
       </div>
-      <p className="mt-4 text-center text-xs text-ink-soft">
-        Examples made with AI-generated photos, not real customers.
+      <p className="mt-5 text-center text-ink-soft">
+        One photo each is all it takes. Every character is drawn for your movie alone.
       </p>
     </Section>
   );
