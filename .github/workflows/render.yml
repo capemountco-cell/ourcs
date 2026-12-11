@@ -1,0 +1,36 @@
+# Renders finished orders: claims each ready order from xmas-api, assembles the movie with
+# ffmpeg, uploads it and reports back. No stored secret: the worker proves itself with this
+# workflow's GitHub OIDC token (audience xmas-render), which xmas-api checks against this
+# repository and this workflow file. Schedules only run from the default branch.
+name: render
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+  repository_dispatch:
+    types: [render]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: render
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Render ready orders
+        env:
+          XMAS_RENDER_BUDGET_MIN: "40"
+        run: bun worker/render.ts

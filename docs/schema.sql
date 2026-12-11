@@ -315,3 +315,25 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
   ('xmas-uploads', 'xmas-uploads', false, 15728640, array['image/jpeg','image/png','image/webp','image/heic','image/heif']),
   ('xmas-media', 'xmas-media', false, null, null)
 on conflict (id) do nothing;
+
+-- ---------------------------------------------------------------- migration xmas_pipeline
+-- Post-purchase pipeline (stages 5-7).
+alter type public.xmas_job_step add value if not exists 'hero';
+alter table public.xmas_jobs
+  add column if not exists external_id text,     -- Replicate prediction id while running
+  add column if not exists output jsonb;         -- step result (e.g. bedtime story parts)
+create index if not exists xmas_jobs_external_id_idx on public.xmas_jobs (external_id) where external_id is not null;
+alter table public.xmas_posters add column if not exists hero_path text;
+alter table public.xmas_orders add column if not exists comped boolean not null default false;
+
+-- ---------------------------------------------------------------- migration xmas_tick_cron
+-- Every minute pg_cron pokes /tick, which pumps open orders. The key lives in
+-- Vault as 'xmas_internal_key' (same value as the XMAS_INTERNAL_KEY function secret).
+select cron.schedule('xmas_tick', '* * * * *', $$
+  select net.http_post(
+    url := 'https://qxicmbqqyedtggaowvrr.supabase.co/functions/v1/xmas-api/tick',
+    headers := jsonb_build_object(
+      'content-type', 'application/json',
+      'x-internal-key', (select decrypted_secret from vault.decrypted_secrets where name = 'xmas_internal_key')),
+    body := '{}'::jsonb, timeout_milliseconds := 30000);
+$$);

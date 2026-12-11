@@ -5,7 +5,13 @@
 
 import { castOf, displayName, posterTitle } from "../../src/lib/ai/brief";
 import type {
+  ApproveRequest,
   CheckoutRequest,
+  DeliveryView,
+  ReviewRequest,
+  ReviseRequest,
+  ScriptView,
+  ShareView,
   CheckoutResponse,
   OrderStatus,
   OrderView,
@@ -18,6 +24,17 @@ import { CURRENCY, isLength, orderDeadline, quote, type Quote } from "../../src/
 import { BRAND_NAME } from "../../src/lib/brand";
 import { db, env, HttpError, MEDIA, MODE } from "./db";
 import { realStatus } from "./jobs";
+import {
+  approveScript,
+  latestScript,
+  loadOrder,
+  MAX_REVISIONS,
+  orderJobs,
+  requestRevision,
+  shotsOf,
+  signed,
+  startOrder,
+} from "./pipeline";
 import { stripe, siteOrigin, verifyWebhook, type Charge, type CheckoutSession } from "./stripe";
 
 const TOKEN_RE = /^[0-9a-f]{32}$/;
@@ -51,24 +68,26 @@ export async function preview(token: unknown): Promise<PreviewView> {
   if (!branch) throw new HttpError(409, "not_ready", "This preview isn't ready yet.");
 
   // realStatus also keeps any unfinished drawing moving (the job pump runs on reads).
-  const [gen, { data: story }, { data: order }, { data: reviews }] = await Promise.all([
-    MODE === "mock" ? null : realStatus(d.id),
-    db
-      .from("xmas_stories")
-      .select("tagline, synopsis, chapters")
-      .eq("draft_id", d.id)
-      .maybeSingle(),
-    db.from("xmas_orders").select("order_token, status").eq("draft_id", d.id).maybeSingle(),
-    db
-      .from("xmas_reviews")
-      .select(
-        "author_name, relation_label, rating, title, body, verified, published_at, image_path",
-      )
-      .eq("status", "approved")
-      .not("published_at", "is", null)
-      .order("published_at", { ascending: false })
-      .limit(6),
-  ]);
+  const [gen, { data: story }, { data: order }, { data: hero }, { data: reviews }] =
+    await Promise.all([
+      MODE === "mock" ? null : realStatus(d.id),
+      db
+        .from("xmas_stories")
+        .select("tagline, synopsis, chapters")
+        .eq("draft_id", d.id)
+        .maybeSingle(),
+      db.from("xmas_orders").select("order_token, status").eq("draft_id", d.id).maybeSingle(),
+      db.from("xmas_posters").select("hero_path").eq("draft_id", d.id).maybeSingle(),
+      db
+        .from("xmas_reviews")
+        .select(
+          "author_name, relation_label, rating, title, body, verified, published_at, image_path",
+        )
+        .eq("status", "approved")
+        .not("published_at", "is", null)
+        .order("published_at", { ascending: false })
+        .limit(6),
+    ]);
 
   const reviewImages = new Map<string, string>();
   const imgPaths = (reviews ?? []).map((r) => r.image_path).filter(Boolean) as string[];
@@ -91,6 +110,7 @@ export async function preview(token: unknown): Promise<PreviewView> {
     synopsis: story?.synopsis ?? null,
     chapters,
     poster: gen?.poster?.image ?? null,
+    hero: await signed(hero?.hero_path),
     characters: (gen?.characters ?? []).map((c) => ({
       name: c.name,
       kind: c.kind,
@@ -259,7 +279,7 @@ async function markPaid(s: CheckoutSession): Promise<boolean> {
   if (updated?.length) {
     await db.from("xmas_drafts").update({ status: "ordered" }).eq("id", order.draft_id);
     console.log("paid", order.id, s.id, `livemode=${s.livemode}`);
-    // Stage 5 starts the script job here.
+    await startOrder(order.id).catch((e) => console.error("startOrder", e));
   }
   return true;
 }
@@ -346,6 +366,7 @@ export async function orderView(token: unknown): Promise<OrderView> {
     const { data } = await db.storage.from(MEDIA).createSignedUrl(poster.image_path, 3600);
     posterUrl = data?.signedUrl ?? null;
   }
+  const full = await loadOrder(order.id);
   return {
     status: order.status,
     title: poster?.title ?? posterTitle(draft?.answers ?? {}),
@@ -355,5 +376,202 @@ export async function orderView(token: unknown): Promise<OrderView> {
     items: order.line_items.map((i) => ({ label: i.label, unitCents: i.unitCents, qty: i.qty })),
     totalCents: order.amount_cents,
     paidAt: order.paid_at,
+    addons: full.addons,
+    progress: order.status === "animating" ? await progressOf(order.id) : 0,
+    script: ["review_script", "animating", "delivered"].includes(order.status)
+      ? await scriptView(full)
+      : null,
+    delivery: order.status === "delivered" ? await deliveryView(full, posterUrl) : null,
+    reviewed: !!(
+      await db.from("xmas_reviews").select("id").eq("order_id", order.id).limit(1).maybeSingle()
+    ).data,
   };
+}
+
+async function progressOf(orderId: string): Promise<number> {
+  const jobs = (await orderJobs(orderId)).filter((j) => j.step !== "script");
+  if (!jobs.length) return 0;
+  const done = jobs.filter((j) => j.status === "succeeded").length;
+  return Math.min(99, Math.round((done / jobs.length) * 100));
+}
+
+async function scriptView(
+  order: Awaited<ReturnType<typeof loadOrder>>,
+): Promise<ScriptView | null> {
+  const script = await latestScript(order.id);
+  if (!script) return null;
+  const shots = await shotsOf(script.id);
+  return {
+    version: script.version,
+    revisionsLeft: Math.max(0, MAX_REVISIONS - order.revision_rounds),
+    chapters: await Promise.all(
+      script.chapters.map(async (c, i) => {
+        const mine = shots.filter((s) => s.chapter === i + 1);
+        return {
+          n: i + 1,
+          title: c.title,
+          narration: mine.map((s) => s.narration),
+          still: await signed(mine.find((s) => s.keyframe_path)?.keyframe_path),
+        };
+      }),
+    ),
+    needsLetter: order.addons.includes("letter"),
+    letter: order.letter_text,
+    approved: !!script.approved_at,
+  };
+}
+
+const DOWNLOADS: Record<string, string> = {
+  mp4_1080: "Movie (HD 1080p, for TV)",
+  mp4_720: "Movie (720p, for phones)",
+  poster: "Poster",
+  song_mp3: "Your song (MP3)",
+  picture_book_pdf: "Picture book (PDF)",
+  bedtime_mp3: "Bedtime story (MP3)",
+  stocking_card_pdf: "Stocking card to print (PDF)",
+};
+
+async function deliveryView(
+  order: Awaited<ReturnType<typeof loadOrder>>,
+  poster: string | null,
+): Promise<DeliveryView> {
+  const { data: assets } = await db
+    .from("xmas_assets")
+    .select("kind, storage_path")
+    .eq("order_id", order.id);
+  const url = async (kind: string, download = false) => {
+    const a = assets?.find((x) => x.kind === kind);
+    if (!a) return null;
+    const ext = a.storage_path.split(".").pop();
+    const { data } = await db.storage
+      .from(MEDIA)
+      .createSignedUrl(a.storage_path, 24 * 3600, download ? { download: `${kind}.${ext}` } : {});
+    return data?.signedUrl ?? null;
+  };
+  const downloads: DeliveryView["downloads"] = [];
+  for (const [kind, label] of Object.entries(DOWNLOADS)) {
+    const u = await url(kind, true);
+    if (u) downloads.push({ kind, label, url: u });
+  }
+  const site = env("XMAS_SITE_URL") ?? "https://ourchristmasstory.org";
+  return {
+    video: await url("mp4_1080"),
+    videoMobile: await url("mp4_720"),
+    poster,
+    shareUrl: `${site}/s/${order.share_token}`,
+    downloads,
+  };
+}
+
+async function orderByToken(token: unknown) {
+  if (typeof token !== "string" || !TOKEN_RE.test(token))
+    throw new HttpError(404, "not_found", "This order link isn't valid.");
+  const { data } = await db.from("xmas_orders").select("id").eq("order_token", token).maybeSingle();
+  if (!data) throw new HttpError(404, "not_found", "This order link isn't valid.");
+  return loadOrder(data.id);
+}
+
+export async function revise(body: ReviseRequest, moderate: (t: string[]) => Promise<void>) {
+  const order = await orderByToken(body?.token);
+  const requests = (body?.requests ?? {}) as Record<string, string>;
+  await moderate(Object.values(requests).filter((v) => typeof v === "string"));
+  await requestRevision(order, requests);
+  return orderView(order.order_token);
+}
+
+export async function approve(body: ApproveRequest, moderate: (t: string[]) => Promise<void>) {
+  const order = await orderByToken(body?.token);
+  const letter = typeof body?.letter === "string" ? body.letter : null;
+  if (letter) await moderate([letter]);
+  await approveScript(order, letter);
+  return orderView(order.order_token);
+}
+
+export async function review(body: ReviewRequest, moderate: (t: string[]) => Promise<void>) {
+  const order = await orderByToken(body?.token);
+  if (order.status !== "delivered")
+    throw new HttpError(409, "not_delivered", "You can review once your movie has arrived.");
+  const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const r = {
+    author: str(body.author, 60),
+    relation: str(body.relation, 60),
+    title: str(body.title, 100),
+    body: str(body.body, 1500),
+    rating: Math.round(Number(body.rating)),
+  };
+  if (!r.author || !r.title || !r.body || !(r.rating >= 1 && r.rating <= 5))
+    throw new HttpError(
+      400,
+      "bad_request",
+      "Please fill in your name, a title, your review and a rating.",
+    );
+  await moderate([r.author, r.relation, r.title, r.body]);
+  const { data: existing } = await db
+    .from("xmas_reviews")
+    .select("id")
+    .eq("order_id", order.id)
+    .maybeSingle();
+  if (existing)
+    throw new HttpError(409, "already_reviewed", "Thanks, we already have your review.");
+  await db.from("xmas_reviews").insert({
+    order_id: order.id,
+    author_name: r.author,
+    relation_label: r.relation || "Customer",
+    rating: r.rating,
+    title: r.title,
+    body: r.body,
+    verified: true, // only delivered orders can review
+    status: "pending",
+  });
+  return { ok: true };
+}
+
+/** Public share page: the movie and poster, by the share token only. */
+export async function share(token: unknown): Promise<ShareView> {
+  if (typeof token !== "string" || !TOKEN_RE.test(token))
+    throw new HttpError(404, "not_found", "This link isn't valid.");
+  const { data: o } = await db
+    .from("xmas_orders")
+    .select("id, draft_id, status")
+    .eq("share_token", token)
+    .maybeSingle();
+  if (!o || o.status !== "delivered")
+    throw new HttpError(404, "not_found", "This movie isn't ready yet.");
+  const [{ data: poster }, { data: assets }] = await Promise.all([
+    db
+      .from("xmas_posters")
+      .select("title, tagline, image_path")
+      .eq("draft_id", o.draft_id)
+      .single(),
+    db.from("xmas_assets").select("kind, storage_path").eq("order_id", o.id),
+  ]);
+  const path = (k: string) => assets?.find((a) => a.kind === k)?.storage_path;
+  return {
+    title: poster?.title ?? "",
+    tagline: poster?.tagline ?? "",
+    poster: await signed(poster?.image_path, 24 * 3600),
+    video: await signed(path("mp4_1080"), 24 * 3600),
+    videoMobile: await signed(path("mp4_720"), 24 * 3600),
+  };
+}
+
+/** Approved reviews for the landing page. Never seeded; empty means the section hides. */
+export async function publicReviews(): Promise<ReviewView[]> {
+  const { data } = await db
+    .from("xmas_reviews")
+    .select("author_name, relation_label, rating, title, body, verified, published_at")
+    .eq("status", "approved")
+    .not("published_at", "is", null)
+    .order("published_at", { ascending: false })
+    .limit(9);
+  return (data ?? []).map((r) => ({
+    author: r.author_name,
+    relation: r.relation_label,
+    rating: r.rating,
+    title: r.title,
+    body: r.body,
+    verified: r.verified,
+    date: r.published_at,
+    image: null,
+  }));
 }

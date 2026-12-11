@@ -17,6 +17,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Logo } from "@/components/Logo";
 import { SaveLink } from "@/components/SaveLink";
+import { SampleMovie } from "@/components/site/SampleMovie";
 import { api, ApiFailure } from "@/lib/api";
 import type { PreviewView, ReviewView } from "@/lib/api-types";
 import { BRAND_NAME } from "@/lib/brand";
@@ -188,6 +189,19 @@ function Preview({ p, token }: { p: PreviewView; token: string }) {
           </Section>
         ) : null}
 
+        {p.hero ? (
+          <Section title="A first look">
+            <img
+              src={p.hero}
+              alt={`A scene from ${p.title}`}
+              className="aspect-[3/2] w-full rounded-2xl object-cover shadow-[0_18px_30px_-12px_rgba(10,20,40,0.45)]"
+            />
+            <p className="mt-2 text-center text-sm text-ink-soft">
+              Your cast in your first scene. The movie animates scenes like this one.
+            </p>
+          </Section>
+        ) : null}
+
         {p.synopsis ? (
           <Section title="How your story begins">
             {p.synopsis
@@ -220,6 +234,10 @@ function Preview({ p, token }: { p: PreviewView; token: string }) {
             </ol>
           </Section>
         ) : null}
+
+        <Section title="See a finished movie">
+          <SampleMovie fallbackPoster="/examples/scene-fireplace.webp" />
+        </Section>
 
         {p.reviews.length ? <Reviews reviews={p.reviews} /> : null}
 

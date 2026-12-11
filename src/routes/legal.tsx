@@ -1,20 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { BRAND_NAME } from "@/lib/brand";
+import { Prose } from "@/components/site/Prose";
+import { BRAND_NAME, SITE_URL } from "@/lib/brand";
 
 export const Route = createFileRoute("/legal")({
-  head: () => ({ meta: [{ title: `Terms · ${BRAND_NAME}` }] }),
+  head: () => ({ meta: [{ title: `Legal notice · ${BRAND_NAME}` }] }),
   component: Page,
 });
 
-// Placeholder until the real policy text is written (stage 7).
+// The operator's details are filled in before launch.
 function Page() {
   return (
-    <main className="mx-auto min-h-dvh max-w-2xl bg-cream px-6 py-16 text-ink">
-      <h1 className="font-display text-3xl font-semibold">Terms</h1>
-      <p className="mt-4 text-ink-soft">
-        This page will hold {BRAND_NAME}'s terms policy before launch.
+    <Prose title="Legal notice">
+      <p>
+        {BRAND_NAME} is operated from {SITE_URL.replace(/^https?:\/\//, "")}. The operating
+        company's name, address and contact details are published here before launch.
       </p>
-    </main>
+      <p>
+        Movies, characters and images on this site are generated with AI. Examples shown on our
+        pages use AI-generated people, not real customers.
+      </p>
+    </Prose>
   );
 }

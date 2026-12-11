@@ -16,13 +16,14 @@ import {
   storyPrompt,
   type StoryOutline,
 } from "../../src/lib/ai/prompts";
+import { heroPrompt } from "../../src/lib/ai/production";
 import type { CharacterView, GenerationStatus } from "../../src/lib/api-types";
 import { getAt } from "../../src/lib/funnel/answers";
 import type { Answers } from "../../src/lib/funnel/types";
 import { db, env, MEDIA, UPLOADS } from "./db";
 import { describePhoto, editImage, generateImage, Refusal, structured, type Call } from "./openai";
 
-type Step = "story" | "characters" | "poster";
+type Step = "story" | "characters" | "poster" | "hero";
 type Job = {
   id: string;
   draft_id: string;
@@ -40,8 +41,8 @@ const STALE_MS = 5 * 60_000;
 const MAX_ATTEMPTS = 3;
 const MAX_PARALLEL_IMAGES = 4;
 /** Rough durations, only for the progress bars (measured in the stage 3 smoke test). */
-const EXPECTED_S: Record<Step, number> = { story: 15, characters: 15, poster: 18 };
-const GEN_STEPS: Step[] = ["story", "characters", "poster"];
+const EXPECTED_S: Record<Step, number> = { story: 15, characters: 15, poster: 18, hero: 35 };
+const GEN_STEPS: Step[] = ["story", "characters", "poster", "hero"];
 
 const terminal = (s: string) => s === "succeeded" || s === "failed" || s === "cancelled";
 const M = () => models(env);
@@ -85,12 +86,14 @@ export async function createPosterJob(draftId: string, answers: Answers) {
     },
     { onConflict: "draft_id", ignoreDuplicates: true },
   );
-  await db
-    .from("xmas_jobs")
-    .upsert(
+  await db.from("xmas_jobs").upsert(
+    [
       { draft_id: draftId, step: "poster", subject: "" },
-      { onConflict: "draft_id,step,subject", ignoreDuplicates: true },
-    );
+      // The preview's hero still: the cast together in a wide scene, after the poster.
+      { draft_id: draftId, step: "hero", subject: "" },
+    ],
+    { onConflict: "draft_id,step,subject", ignoreDuplicates: true },
+  );
 }
 
 /** Put a job back in the queue from scratch (redraw, retry). */
@@ -139,8 +142,10 @@ export async function pump(draftId: string): Promise<void> {
     if (j.status !== "queued" && !stale(j)) continue;
     if (
       j.step === "poster" &&
-      !jobs.filter((x) => x.step !== "poster").every((x) => terminal(x.status))
+      !jobs.filter((x) => x.step !== "poster" && x.step !== "hero").every((x) => terminal(x.status))
     )
+      continue;
+    if (j.step === "hero" && jobs.find((x) => x.step === "poster")?.status !== "succeeded")
       continue;
     if (j.step !== "story" && images >= MAX_PARALLEL_IMAGES) continue;
     if (stale(j) && j.attempts >= MAX_ATTEMPTS) {
@@ -178,6 +183,7 @@ async function run(job: Job): Promise<void> {
   try {
     if (job.step === "story") await runStory(job);
     else if (job.step === "characters") await runCharacter(job);
+    else if (job.step === "hero") await runHero(job);
     else await runPoster(job);
     await settle(job, {
       status: "succeeded",
@@ -457,6 +463,43 @@ async function runPoster(job: Job) {
     .eq("draft_id", job.draft_id);
   if (poster?.image_path && !poster.image_path.startsWith("mock:"))
     await db.storage.from(MEDIA).remove([poster.image_path]);
+}
+
+async function runHero(job: Job) {
+  const answers = await answersOf(job.draft_id);
+  const [{ data: story }, { data: chars }, { data: poster }] = await Promise.all([
+    db.from("xmas_stories").select("chapters").eq("draft_id", job.draft_id).maybeSingle(),
+    db
+      .from("xmas_characters")
+      .select("person_key, display_name, image_path")
+      .eq("draft_id", job.draft_id)
+      .not("image_path", "is", null)
+      .order("sort_order"),
+    db.from("xmas_posters").select("hero_path").eq("draft_id", job.draft_id).single(),
+  ]);
+  const drawn = (chars ?? []).filter((c) => !String(c.image_path).startsWith("mock:"));
+  if (!drawn.length) return;
+  const first = (story?.chapters as { beat?: string }[] | undefined)?.[0]?.beat;
+  const scene =
+    first?.trim() || "The whole cast together on a snowy evening outside a glowing cottage.";
+  const refs = drawn.map((c) => ({
+    key: c.person_key as string,
+    name: c.display_name as string,
+    role: characterBrief(answers, c.person_key as string).split(";")[0]!,
+  }));
+  const m = M();
+  const call = await editImage({
+    model: m.image,
+    quality: m.keyframeQuality,
+    size: "1536x1024",
+    prompt: heroPrompt(scene, refs),
+    images: await Promise.all(drawn.map((c) => download(MEDIA, c.image_path as string))),
+  });
+  await recordCost(job, call);
+  const path = `${job.draft_id}/hero-${Date.now()}.webp`;
+  await saveImage(path, call.value);
+  await db.from("xmas_posters").update({ hero_path: path }).eq("draft_id", job.draft_id);
+  if (poster?.hero_path) await db.storage.from(MEDIA).remove([poster.hero_path]);
 }
 
 // ----------------------------------------------------------------------------- status

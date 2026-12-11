@@ -598,3 +598,45 @@ localStorage still resumes the funnel on the same device.
   signature from either secret.
 - Not done yet: the hero scene still and the sample movie (stage 6); the bundle/add-on deliverables
   (stage 7); the script job that starts on payment (stage 5).
+
+## 16. Stages 5–7: script, production, delivery, admin, landing (2026-12-11)
+
+- **Pump.** Order jobs live in `xmas_jobs` with `order_id` and are run by `edge/xmas-api/pipeline.ts`.
+  pg_cron (`xmas_tick`, every minute) calls `POST /tick`, which starts paid orders and pumps open ones,
+  so orders move with nobody watching. Hourly, `/tick` also runs the retention sweep (`retention.ts`).
+- **Script (stage 5).** On payment: `script v1` (gpt-5.5, structured, 15/20/30 shots of 6 s across the
+  preview's 5 chapters), then stills for the first shot of each chapter. Status `writing_script` →
+  `review_script`. The buyer reads chapters, narration and stills on `/o/[token]`, may request changes
+  per chapter (2 rounds; moderated; only the changed chapters are rewritten and redrawn), writes the
+  letter if bought (moderated, 1 500 chars) and approves.
+- **Production (stage 6).** On approval: a still per shot (gpt-image, character sheets as references),
+  image-to-video per shot on Replicate (`bytedance/seedance-1-pro-fast`, 6 s, 1080p by default;
+  `REPLICATE_I2V_RESOLUTION` overrides), narration per shot (gpt-4o-mini-tts, voice `fable`), score
+  (`elevenlabs/music`, instrumental), and the add-ons: song (`minimax/music-1.5`, lyrics written first),
+  letter read aloud, bedtime story (text + TTS). Replicate completes by webhook
+  (`/replicate/webhook`, HMAC-signed URL) with polling as a fallback. A 429/402 from Replicate requeues the
+  job without spending an attempt, so production resumes once Replicate accepts again.
+- **Render.** `worker/render.ts` claims the `assemble` job once everything else has succeeded and gets a
+  manifest of signed URLs: title card on the hero still → shots (held for long narration, chapter titles
+  and fades) → letter card → end credits (starring, from, brand); narration at its offsets, score ducked
+  under it, song under the credits; 1080p H.264 sized under the 50 MB upload limit, plus a 720p copy.
+  It also makes the stocking card PDF (poster + QR to `/s/[share_token]`), the picture book PDF (12
+  pages of stills and narration) and the bedtime MP3, uploads to signed upload URLs and reports done;
+  the order becomes `delivered`. Runs on GitHub Actions (`.github/workflows/render.yml`, every 15 min,
+  OIDC-authenticated: no stored secret; schedules run from the default branch only) or locally with
+  `XMAS_WORKER_KEY`.
+- **Delivery.** `/o/[token]` shows the player, downloads (fresh signed links each visit), the share link and
+  a review form (delivered orders only, moderated, pending until approved in admin). `/s/[token]` plays
+  the movie only.
+- **Admin** `/admin`: owner key (`XMAS_ADMIN_KEY`) typed in and kept for the tab. Orders with status,
+  cost (all OpenAI/Replicate calls are logged in `xmas_costs`), lateness (>20 h since approval), failed
+  jobs, Stripe payment link (refunds there), per-step jobs with rerun, review moderation, "use as
+  landing-page sample", and comped test orders (`POST /admin/test-order`).
+- **Landing** `/`: cookie consent (non-essential off by default; `consent.allows()` gates any future
+  pixel), sticky header, hero with snowfall and film grain, sample movie (set from admin; placeholder
+  until then), photo → character examples (labelled as AI examples), how it works, reviews (hidden while
+  empty), dedication, pricing, add-ons, 14-day money-back, payment badges, footer with help, legal
+  notice, privacy (retention), terms and cookie settings.
+- **Retention.** Uploads: deleted on character approval / after a redraw, swept after 7 days. Unordered
+  previews: deleted 30 days after the last change. Delivered orders: media deleted 12 months after
+  delivery; the order row stays.

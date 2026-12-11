@@ -10,16 +10,30 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as HelpRouteImport } from './routes/help'
 import { Route as LegalRouteImport } from './routes/legal'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as CreateIndexRouteImport } from './routes/create/index'
 import { Route as CreateNodeRouteImport } from './routes/create/$node'
 import { Route as OTokenRouteImport } from './routes/o/$token'
 import { Route as PTokenRouteImport } from './routes/p/$token'
+import { Route as STokenRouteImport } from './routes/s/$token'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HelpRoute = HelpRouteImport.update({
+  id: '/help',
+  path: '/help',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LegalRoute = LegalRouteImport.update({
@@ -30,6 +44,11 @@ const LegalRoute = LegalRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CreateIndexRoute = CreateIndexRouteImport.update({
@@ -52,72 +71,105 @@ const PTokenRoute = PTokenRouteImport.update({
   path: '/p/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const STokenRoute = STokenRouteImport.update({
+  id: '/s/$token',
+  path: '/s/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/help': typeof HelpRoute
   '/legal': typeof LegalRoute
   '/privacy': typeof PrivacyRoute
+  '/terms': typeof TermsRoute
   '/create/$node': typeof CreateNodeRoute
   '/o/$token': typeof OTokenRoute
   '/p/$token': typeof PTokenRoute
+  '/s/$token': typeof STokenRoute
   '/create/': typeof CreateIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/help': typeof HelpRoute
   '/legal': typeof LegalRoute
   '/privacy': typeof PrivacyRoute
+  '/terms': typeof TermsRoute
   '/create/$node': typeof CreateNodeRoute
   '/o/$token': typeof OTokenRoute
   '/p/$token': typeof PTokenRoute
+  '/s/$token': typeof STokenRoute
   '/create': typeof CreateIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/help': typeof HelpRoute
   '/legal': typeof LegalRoute
   '/privacy': typeof PrivacyRoute
+  '/terms': typeof TermsRoute
   '/create/$node': typeof CreateNodeRoute
   '/o/$token': typeof OTokenRoute
   '/p/$token': typeof PTokenRoute
+  '/s/$token': typeof STokenRoute
   '/create/': typeof CreateIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
+    | '/help'
     | '/legal'
     | '/privacy'
+    | '/terms'
     | '/create/$node'
     | '/o/$token'
     | '/p/$token'
+    | '/s/$token'
     | '/create/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/admin'
+    | '/help'
     | '/legal'
     | '/privacy'
+    | '/terms'
     | '/create/$node'
     | '/o/$token'
     | '/p/$token'
+    | '/s/$token'
     | '/create'
   id:
     | '__root__'
     | '/'
+    | '/admin'
+    | '/help'
     | '/legal'
     | '/privacy'
+    | '/terms'
     | '/create/$node'
     | '/o/$token'
     | '/p/$token'
+    | '/s/$token'
     | '/create/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
+  HelpRoute: typeof HelpRoute
   LegalRoute: typeof LegalRoute
   PrivacyRoute: typeof PrivacyRoute
+  TermsRoute: typeof TermsRoute
   CreateNodeRoute: typeof CreateNodeRoute
   OTokenRoute: typeof OTokenRoute
   PTokenRoute: typeof PTokenRoute
+  STokenRoute: typeof STokenRoute
   CreateIndexRoute: typeof CreateIndexRoute
 }
 
@@ -128,6 +180,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/help': {
+      id: '/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof HelpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/legal': {
@@ -142,6 +208,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/create/': {
@@ -172,16 +245,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/s/$token': {
+      id: '/s/$token'
+      path: '/s/$token'
+      fullPath: '/s/$token'
+      preLoaderRoute: typeof STokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
+  HelpRoute: HelpRoute,
   LegalRoute: LegalRoute,
   PrivacyRoute: PrivacyRoute,
+  TermsRoute: TermsRoute,
   CreateNodeRoute: CreateNodeRoute,
   OTokenRoute: OTokenRoute,
   PTokenRoute: PTokenRoute,
+  STokenRoute: STokenRoute,
   CreateIndexRoute: CreateIndexRoute,
 }
 export const routeTree = rootRouteImport

@@ -1,9 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Check, Loader2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { Logo } from "@/components/Logo";
+import { Delivery } from "@/components/order/Delivery";
+import { ScriptReview } from "@/components/order/ScriptReview";
 import { SaveLink } from "@/components/SaveLink";
 import { api, ApiFailure } from "@/lib/api";
 import type { OrderStatus, OrderView } from "@/lib/api-types";
@@ -29,12 +31,17 @@ function OrderPage() {
     queryKey: ["order", token],
     queryFn: () => api.order(token),
     // Just back from Stripe: the payment can take a few seconds to confirm.
-    refetchInterval: (query) =>
-      paid && query.state.data?.status === "pending_payment" && Date.now() - since < 120_000
-        ? 3000
-        : false,
+    refetchInterval: (query) => {
+      const st = query.state.data?.status;
+      if (st === "pending_payment") return paid && Date.now() - since < 120_000 ? 3000 : false;
+      // Work in progress: check back while the page is open.
+      if (st === "paid" || st === "writing_script") return 15_000;
+      if (st === "animating") return 30_000;
+      return false;
+    },
     retry: (n, e) => !(e instanceof ApiFailure && e.status === 404) && n < 3,
   });
+  const qc = useQueryClient();
   const [url, setUrl] = useState("");
   useEffect(() => setUrl(window.location.origin + window.location.pathname), []);
 
@@ -53,7 +60,7 @@ function OrderPage() {
   return (
     <Shell>
       <Headline o={o} waiting={!!paid} />
-      {o.poster ? (
+      {o.poster && o.status !== "delivered" && o.status !== "review_script" ? (
         <img
           src={o.poster}
           alt={`Movie poster: ${o.title}`}
@@ -61,7 +68,60 @@ function OrderPage() {
         />
       ) : null}
 
-      {o.status !== "pending_payment" && o.status !== "refunded" && o.status !== "failed" ? (
+      {o.status === "delivered" && o.delivery ? (
+        <Delivery d={o.delivery} title={o.title} token={token} reviewed={o.reviewed} />
+      ) : null}
+
+      {o.status === "review_script" && o.script ? (
+        <ScriptReview
+          key={o.script.version}
+          script={o.script}
+          onRevise={async (r) => {
+            const v = await api.revise(token, r);
+            qc.setQueryData(["order", token], v);
+            return v;
+          }}
+          onApprove={async (letter) => {
+            const v = await api.approve(token, letter);
+            qc.setQueryData(["order", token], v);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return v;
+          }}
+        />
+      ) : null}
+
+      {o.status === "writing_script" && o.script ? (
+        <p className="mt-6 flex items-center justify-center gap-2 rounded-2xl bg-paper p-4 ring-1 ring-line">
+          <Loader2 className="size-5 animate-spin text-evergreen" aria-hidden />
+          Rewriting your script with your changes…
+        </p>
+      ) : null}
+
+      {o.status === "animating" ? (
+        <div className="mt-6 rounded-2xl bg-paper p-4 ring-1 ring-line">
+          <p className="font-semibold">Animating your movie</p>
+          <div
+            className="mt-3 h-2 overflow-hidden rounded-full bg-cream-deep"
+            role="progressbar"
+            aria-valuenow={o.progress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className="h-full rounded-full bg-evergreen transition-[width] duration-700"
+              style={{ width: `${Math.max(4, o.progress)}%` }}
+            />
+          </div>
+          <p className="mt-2 text-sm text-ink-soft">
+            {o.progress}% done. You can close this page; the movie will be here when it's ready.
+          </p>
+        </div>
+      ) : null}
+
+      {o.status !== "pending_payment" &&
+      o.status !== "refunded" &&
+      o.status !== "failed" &&
+      o.status !== "delivered" ? (
         <Timeline status={o.status} />
       ) : null}
 
@@ -107,7 +167,7 @@ function OrderPage() {
 function Shell({ children }: { children: ReactNode }) {
   return (
     <main className="min-h-dvh bg-cream px-5 py-8 text-center text-ink">
-      <div className="mx-auto w-full max-w-md">
+      <div className="mx-auto w-full max-w-xl">
         <Logo className="mx-auto mb-6 w-20 text-evergreen" />
         {children}
       </div>
@@ -149,6 +209,19 @@ function Headline({ o, waiting }: { o: OrderView; waiting: boolean }) {
         <p className="mt-2 text-ink-soft">
           We've been alerted and will fix it or refund you in full.
         </p>
+      </>
+    );
+  if (o.status === "delivered")
+    return (
+      <>
+        <h1 className="font-display text-3xl font-semibold">{o.title}</h1>
+        <p className="mt-2 text-ink-soft">Your Christmas movie is ready. Merry Christmas!</p>
+      </>
+    );
+  if (o.status === "review_script")
+    return (
+      <>
+        <h1 className="font-display text-3xl font-semibold">{o.title}</h1>
       </>
     );
   return (

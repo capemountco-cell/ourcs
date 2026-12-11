@@ -26,14 +26,45 @@ import { isReachable, resolvePath } from "../../src/lib/funnel/graph";
 import type { Answers } from "../../src/lib/funnel/types";
 import { db, env, HttpError, MODE, UPLOADS } from "./db";
 import { afterCharacter, createJobs, createPosterJob, pump, realStatus, requeue } from "./jobs";
-import { checkout, orderView, preview, webhook } from "./orders";
+import {
+  adminModerate,
+  adminOrder,
+  adminOrders,
+  adminRerun,
+  adminReviews,
+  adminSetSample,
+  adminTestOrder,
+  sample,
+} from "./admin";
+import {
+  approve,
+  checkout,
+  orderView,
+  preview,
+  publicReviews,
+  review,
+  revise,
+  share,
+  webhook,
+} from "./orders";
+import {
+  claimRender,
+  failRender,
+  finishRender,
+  onPrediction,
+  tick,
+  webhookSigOk,
+} from "./pipeline";
+import type { Prediction } from "./replicate";
+import { requireKey, requireWorker } from "./worker-auth";
 const PREFIX: Record<string, string> = { partner: "p_", child: "c_", grandchild: "g_" };
 
 // ----------------------------------------------------------------------------- http
 
 const CORS = {
   "access-control-allow-origin": "*",
-  "access-control-allow-headers": "authorization, apikey, content-type, x-client-info, x-draft-key",
+  "access-control-allow-headers":
+    "authorization, apikey, content-type, x-client-info, x-draft-key, x-admin-key",
   "access-control-allow-methods": "GET, POST, OPTIONS",
 };
 
@@ -606,7 +637,10 @@ const ROUTES: Record<string, Handler> = {
         .eq("draft_id", d.id)
         .eq("step", "poster")
         .maybeSingle();
-      if (pj) await requeue(d.id, "poster");
+      if (pj) {
+        await requeue(d.id, "poster");
+        await requeue(d.id, "hero");
+      }
       await pump(d.id);
       return generationStatus(d);
     }
@@ -651,6 +685,88 @@ const ROUTES: Record<string, Handler> = {
   "GET /order": async (req) => {
     await rateLimit(`order:ip:${await sha256(`xmas:${clientIp(req)}`)}`, 240, 3600);
     return orderView(new URL(req.url).searchParams.get("token"));
+  },
+
+  /** Script review: ask for changes (max two rounds) or approve, with the letter if bought. */
+  "POST /order/revise": async (req, body) => {
+    await rateLimit(`revise:ip:${await sha256(`xmas:${clientIp(req)}`)}`, 20, 3600);
+    return revise(body, moderate);
+  },
+  "POST /order/approve": async (req, body) => {
+    await rateLimit(`approve:ip:${await sha256(`xmas:${clientIp(req)}`)}`, 20, 3600);
+    return approve(body, moderate);
+  },
+  "POST /order/review": async (req, body) => {
+    await rateLimit(`review:ip:${await sha256(`xmas:${clientIp(req)}`)}`, 10, 3600);
+    return review(body, moderate);
+  },
+  "GET /share": async (req) => {
+    await rateLimit(`share:ip:${await sha256(`xmas:${clientIp(req)}`)}`, 240, 3600);
+    return share(new URL(req.url).searchParams.get("token"));
+  },
+  "GET /reviews": async () => publicReviews(),
+  "GET /sample": async () => sample(),
+
+  /** pg_cron, every minute: move open orders along. */
+  "POST /tick": async (req) => {
+    requireKey(req, "x-internal-key", "XMAS_INTERNAL_KEY");
+    return tick();
+  },
+
+  /** Replicate calls this when a prediction finishes; the URL carries a per-job signature. */
+  "POST /replicate/webhook": async (req, body: Prediction) => {
+    const u = new URL(req.url);
+    const job = u.searchParams.get("job") ?? "";
+    if (!(await webhookSigOk(job, u.searchParams.get("sig"))))
+      throw new HttpError(401, "unauthorized", "Bad signature");
+    if (body?.id) EdgeRuntime.waitUntil(onPrediction(job, body));
+    return { ok: true };
+  },
+
+  /** Render worker (GitHub Actions or local): claim, then report done or failed. */
+  "POST /worker/claim": async (req) => {
+    await requireWorker(req);
+    return (await claimRender()) ?? { job: null };
+  },
+  "POST /worker/done": async (req, body) => {
+    await requireWorker(req);
+    await finishRender(body);
+    return { ok: true };
+  },
+  "POST /worker/fail": async (req, body) => {
+    await requireWorker(req);
+    await failRender(body);
+    return { ok: true };
+  },
+
+  // Admin (x-admin-key)
+  "GET /admin/orders": async (req) => {
+    requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
+    return adminOrders();
+  },
+  "GET /admin/order": async (req) => {
+    requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
+    return adminOrder(new URL(req.url).searchParams.get("id"));
+  },
+  "POST /admin/rerun": async (req, body) => {
+    requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
+    return adminRerun(body?.jobId);
+  },
+  "GET /admin/reviews": async (req) => {
+    requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
+    return adminReviews();
+  },
+  "POST /admin/review": async (req, body) => {
+    requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
+    return adminModerate(body?.id, body?.action);
+  },
+  "POST /admin/test-order": async (req, body) => {
+    requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
+    return adminTestOrder(body ?? {});
+  },
+  "POST /admin/sample": async (req, body) => {
+    requireKey(req, "x-admin-key", "XMAS_ADMIN_KEY");
+    return adminSetSample(body?.orderId);
   },
 
   "POST /length": async (req, body: LengthRequest) => {

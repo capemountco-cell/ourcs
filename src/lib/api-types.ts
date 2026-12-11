@@ -98,6 +98,8 @@ export type PreviewView = {
   synopsis: string | null;
   chapters: { title: string; quote: string }[];
   poster: string | null;
+  /** Wide still of the cast together (drawn after the poster). */
+  hero: string | null;
   characters: { name: string; kind: "human" | "dog" | "cat"; image: string | null }[];
   length: "90s" | "120s" | "180s" | null;
   /** Bedtime story is offered for kid movies only. */
@@ -122,4 +124,107 @@ export type OrderView = {
   items: { label: string; unitCents: number; qty: number }[];
   totalCents: number;
   paidAt: string | null;
+  addons: string[];
+  /** While animating: share of the production jobs done, 0-100. */
+  progress: number;
+  script: ScriptView | null;
+  delivery: DeliveryView | null;
+  reviewed: boolean;
+};
+
+export type ScriptView = {
+  version: number;
+  revisionsLeft: number;
+  chapters: {
+    n: number;
+    title: string;
+    narration: string[];
+    still: string | null;
+  }[];
+  /** The letter add-on: written on the review screen, read after the last chapter. */
+  needsLetter: boolean;
+  letter: string | null;
+  approved: boolean;
+};
+
+export type DeliveryView = {
+  video: string | null;
+  videoMobile: string | null;
+  poster: string | null;
+  shareUrl: string;
+  downloads: { kind: string; label: string; url: string }[];
+};
+
+export type ReviseRequest = { token: string; requests: Record<string, string> };
+export type ApproveRequest = { token: string; letter?: string | undefined };
+export type ReviewRequest = {
+  token: string;
+  author: string;
+  relation: string;
+  rating: number;
+  title: string;
+  body: string;
+};
+
+export type ShareView = {
+  title: string;
+  tagline: string;
+  poster: string | null;
+  video: string | null;
+  videoMobile: string | null;
+};
+
+export type SampleView = { video: string | null; videoHd: string | null; poster: string | null };
+
+// ----------------------------------------------------------------------------- admin
+
+export type AdminOrderRow = {
+  id: string;
+  order_token: string;
+  status: OrderStatus;
+  length: string;
+  addons: string[];
+  amount_cents: number;
+  comped: boolean;
+  created_at: string;
+  paid_at: string | null;
+  script_approved_at: string | null;
+  delivered_at: string | null;
+  email: string | null;
+  title: string;
+  costUsd: number;
+  failedJobs: number;
+  late: boolean;
+  stripeUrl: string | null;
+};
+
+export type AdminJob = {
+  id: string;
+  step: string;
+  subject: string;
+  status: string;
+  attempts: number;
+  error: string | null;
+  updated_at: string;
+  phase: "preview" | "order";
+};
+
+export type AdminOrderDetail = {
+  order: Record<string, unknown> & { id: string; status: OrderStatus; order_token: string };
+  jobs: AdminJob[];
+  costs: { totalUsd: number; byModel: Record<string, number> };
+  stripeUrl: string | null;
+};
+
+export type AdminReview = {
+  id: string;
+  order_id: string;
+  author_name: string;
+  relation_label: string;
+  rating: number;
+  title: string;
+  body: string;
+  verified: boolean;
+  status: "pending" | "approved" | "rejected";
+  created_at: string;
 };

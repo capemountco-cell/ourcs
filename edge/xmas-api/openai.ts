@@ -194,3 +194,42 @@ function fromBase64(b64: string): Uint8Array {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
+
+/** Text to speech (MP3). The speech endpoint returns no usage; callers estimate cost. */
+export async function speech(o: {
+  model: string;
+  voice: string;
+  instructions: string;
+  input: string;
+}): Promise<Call<Uint8Array>> {
+  const t0 = Date.now();
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/audio/speech`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${key()}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        model: o.model,
+        voice: o.voice,
+        instructions: o.instructions,
+        input: o.input,
+        response_format: "mp3",
+      }),
+      signal: AbortSignal.timeout(120_000),
+    });
+  } catch (e) {
+    throw new Transient(`openai speech: ${e instanceof Error ? e.message : e}`);
+  }
+  if (!res.ok) {
+    const text = await res.text();
+    if (res.status === 429 || res.status >= 500)
+      throw new Transient(`openai speech ${res.status}: ${text.slice(0, 200)}`);
+    throw new Error(`openai speech ${res.status}: ${text.slice(0, 300)}`);
+  }
+  return {
+    value: new Uint8Array(await res.arrayBuffer()),
+    model: o.model,
+    usage: undefined,
+    ms: Date.now() - t0,
+  };
+}
